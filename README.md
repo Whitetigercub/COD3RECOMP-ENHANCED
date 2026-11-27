@@ -25,6 +25,7 @@ I've kept the older upstream READMEs in [docs/UPSTREAM-README.md](docs/UPSTREAM-
 
 - Added **customizable blood and gore** with presets, directional spray, enhanced alpha-masked bloodstains, and optional enemy bullet wounds. F11 → Gameplay → Blood & Gore.
 - Added **modern COD-style hitmarkers**, with sound and customization. F11 - Gameplay.
+- Added **damage-only camera flinch reduction**, reducing camera kick from taking damage.
 - Added **M1 Garand partial reload**.
 - Added optional **Improved sprint stamina**: roughly 3× longer sprint duration and 40% faster recharge rate (not increased sprint movement speed). F11 → Gameplay.
 - Added **campaign walk-speed options**: Normal, Fast (+20%), and Faster (+40%), without deliberately scaling ADS, sprint, crouch, prone, or co-op movement. F11 → Gameplay.
@@ -149,7 +150,6 @@ Claude's read-only feasibility audit found existing host-side soldier spawning, 
 - **Gruesome headshots:** Proposed brief, directional head-wound blood stream. Accurate head-attachment and death-pose tracking still need to be established.
 - **Dismemberment:** A much later possibility, potentially requiring character mesh, animation and gameplay changes.
 - **Movement/combat experiments:** Reload canceling through weapon switches, sprint shooting, slides and boot kicks. Nonlethal physics knockdowns would require a proven AI/animation recovery path.
-- **Damage-only camera flinch reduction:** Read-only analysis identified a possible damage-specific kick path, but no gameplay patch is implemented. Runtime source attribution is required; reducing damage flinch would intentionally change aim displacement during damage.
 
 The BRUTAL COD3 name is a possible future direction, **not a claim that these features ship today**.
 
