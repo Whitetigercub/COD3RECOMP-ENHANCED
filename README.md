@@ -37,6 +37,7 @@ I've kept the older upstream READMEs in [docs/UPSTREAM-README.md](docs/UPSTREAM-
 - **Fixed the Forest bomb fuse-turning softlock** with Direct Mouse Aim on: scripted `StickSwirl` temporarily receives mouse-to-right-stick rotation; normal mouse aiming returns afterward. The rotation prompt uses a mouse/circular-arrow indicator rather than misleading `[V]`.
 - **Fixed Restart Checkpoint confirmation remaining onscreen** after mouse-clicking Yes.
 - Added experimental blood-decal projection filtering and rendering diagnostics.
+- Ported **CO-OP** from upstream **v0.5.851** 
 
 ## Blood & Gore presets
 
