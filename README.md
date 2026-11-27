@@ -23,7 +23,7 @@ I've kept the older upstream READMEs in [docs/UPSTREAM-README.md](docs/UPSTREAM-
 
 ## MAIN CHANGES
 
-- Added **customizable blood and gore** with presets, directional spray, enhanced alpha-masked bloodstains, and optional enemy bullet wounds. F11 → Gameplay → Blood & Gore.
+- Added **customizable blood** with presets, directional spray, enhanced bloodstains, and optional enemy bullet wounds. F11 → Gameplay → Blood & Gore.
 - Added **modern COD-style hitmarkers**, with sound and customization. F11 - Gameplay.
 - Added **damage-only camera flinch reduction**, reducing camera kick from taking damage. F11 - Gameplay.
 - Added **M1 Garand partial reload**.
@@ -34,7 +34,6 @@ I've kept the older upstream READMEs in [docs/UPSTREAM-README.md](docs/UPSTREAM-
 - Added **REAL mouse support for the menus**. Hovering highlights the right option, clicking actually selects it, and clicking empty space does nothing. **I've tested it in Single Player, other menus, and the title flow.**
 - Added a native **Quit Game?** confirmation when pressing **Esc at the main menu**, with **Quit** and **Cancel**. This uses the game's own dialog and pointer paths rather than a separate Windows popup.
   - **Small limitation:** The quit confirmation is available from the main menu, not the initial **PRESS ENTER** screen. Press Enter to reach the menu before using Esc to quit.
-- Added experimental **Enemy Wounds**: up to five independent torso bullet marks on each living enemy, replacing the oldest on the sixth hit. Optional, off by default.
 - **Fixed the Forest bomb fuse-turning softlock** with Direct Mouse Aim on: scripted `StickSwirl` temporarily receives mouse-to-right-stick rotation; normal mouse aiming returns afterward. The rotation prompt uses a mouse/circular-arrow indicator rather than misleading `[V]`.
 - **Fixed Restart Checkpoint confirmation remaining onscreen** after mouse-clicking Yes.
 - Added experimental blood-decal projection filtering and rendering diagnostics.
