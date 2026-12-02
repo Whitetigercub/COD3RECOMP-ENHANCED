@@ -1,5 +1,18 @@
 # Road to 1.0
 
+## Enhanced development
+
+| Phase | Status | Scope |
+|---|---|---|
+| Phase 0 — Upstream v0.6.4 integration | Complete | The validated source is on `main`. The `enhanced-v0.6.4` tag pins the tested code. [Baseline and validation](ENHANCED-BASELINE-0.6.4.md) |
+| BRUTAL COD3 Phase 1 — Dismemberment Feasibility Audit | In progress | Read-only review of campaign damage, actor death, bone and mesh controls, and mission compatibility. |
+
+Phase 1 will document which engine paths are usable, which require new assets or runtime support, and what evidence is still needed. Any gameplay prototype requires separate approval. Keep the stable baseline available for regression comparisons.
+
+## Upstream roadmap
+
+The milestones below preserve upstream's original planning context.
+
 | Phase | Main objective |
 |---|---|
 | 0.5.x — Restoration | Finish campaign weapons, HUD icons, gunshot sounds, weapon pickups, and DLC compatibility |
@@ -11,7 +24,7 @@
 
 Each build keeps a version number and an entry in PATCH-NOTES.md.
 
-## 0.5.x — Restoration (current: 0.5.57)
+## 0.5.x — Restoration (historical snapshot at 0.5.57)
 
 Done:
 - Campaign guns in MP: Lee-Enfield, Bren, Sten, FG42, FG42 Scoped, Mills bomb

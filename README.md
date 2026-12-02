@@ -3,7 +3,7 @@
 
 **Call of Duty 3 (Xbox 360) on PC, with the fixes and improvements I want.**
 
-This is my enhanced fork of CoD3Recomp, with upstream **v0.6.4** on the Phase 0 integration branch. My main focus is the campaign, not a random pile of half-finished ideas.
+This is my enhanced fork of CoD3Recomp. The current stable source baseline is **Enhanced v0.6.4**, integrated into `main`. My main focus is the campaign, not a random pile of half-finished ideas. [Stable baseline and validation](docs/ENHANCED-BASELINE-0.6.4.md)
 
 The game itself is **NOT INCLUDED**. You need your own Xbox 360 version of Call of Duty 3. Legal shit, I know.
 
@@ -17,7 +17,7 @@ Frank started the recompilation project and PC renderer. hovg-N8 built extensive
 
 The upstream project already has major campaign improvements, multiplayer features, bots, killstreaks, HDR options, performance changes, and more. **Those are NOT my additions.**
 
-And to be clear, **I HAVE NOT TESTED MULTIPLAYER.** hovg-N8's fork has multiplayer functionality, but I'm working on the campaign, so I'm not going to claim I've personally verified it.
+Phase 0 verified multiplayer startup and the local Eder Dam bot pose smoke test. Cross-PC multiplayer remains unverified.
 
 I've kept the older upstream READMEs in [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md), and their big development history is in [docs/PATCH-NOTES.md](docs/PATCH-NOTES.md). The upstream credits and history are still there if you care.
 
@@ -105,7 +105,7 @@ See the [menu preview status](docs/MENU-POINTER-PREVIEW.md) and [bug log with re
 
 ## Upstream v0.6.4 integration
 
-The integration branch uses the exact v0.6.4 source tag. The upstream notes cover the co-op changes, multiplayer fixes, and remaining limitations. [Source tag](https://github.com/hovg-N8/CoD3Recomp/tree/v0.6.4) · [Upstream release notes](docs/RELEASE-0.6.4-NOTES.md)
+Phase 0 integrated the exact upstream v0.6.4 tag. Both Windows Release executables built, and all 22 repository test programs passed. Live checks covered blood on Chambois, The Island and Forest, checkpoint recovery, a mission-completion transition, the mouse-driven Forest fuse, and five-wound attachment and death cleanup. [Source tag](https://github.com/hovg-N8/CoD3Recomp/tree/v0.6.4) · [Upstream release notes](docs/RELEASE-0.6.4-NOTES.md)
 
 Launch Enhanced directly with `CoD3.exe` or `CoD3MP.exe`. The upstream automatic updater is a standalone program for upstream installations. Keep Enhanced installations out of that launcher to protect Enhanced binaries and settings.
 
@@ -148,13 +148,12 @@ A standalone single-player wave-survival mode is planned, reusing existing campa
 
 Claude's read-only feasibility audit found existing host-side soldier spawning, entity tracking, overlay/HUD, and campaign map-loading mechanisms. **Repeated hostile Axis spawning, independent AI behavior, and custom wave logic still need design work before any implementation is approved.**
 
-### BRUTAL COD3 ideas (future exploration only)
+### BRUTAL COD3 development
 
-**None of the following are shipped features.** They remain future experiments and should not be confused with tested gameplay changes:
+Phase 1 is a read-only dismemberment feasibility audit. It starts with the existing campaign damage, character model, animation, and death paths. See the [development roadmap](docs/ROADMAP.md).
 
 - **Death-physics tuning:** A read-only investigation found an existing lethal physical-response path, but stronger impulses need live testing. Recoverable ragdoll knockdowns are not implemented and have an identified death-callback hazard.
 - **Gruesome headshots:** Proposed brief, directional head-wound blood stream. Accurate head-attachment and death-pose tracking still need to be established.
-- **Dismemberment:** A much later possibility, potentially requiring character mesh, animation and gameplay changes.
 - **Movement/combat experiments:** Reload canceling through weapon switches, sprint shooting, slides and boot kicks. Nonlethal physics knockdowns would require a proven AI/animation recovery path.
 
 The BRUTAL COD3 name is a possible future direction, **not a claim that these features ship today**.
