@@ -8,7 +8,7 @@ folder of the build with each of those replaced by its multiplayer twin
 from CoD3Host/mp_addresses.txt, and:
 
   - leaves out the single player's diagnostic traces (title_trace,
-    heap_trace, pool_trace, table_trace, anim_heap_trace, probe), which
+    heap_trace, pool_trace, table_trace, anim_heap_trace, damage_flinch_trace, probe), which
     hook dozens of functions to watch them and change nothing; a small
     file of empty stand-ins takes the place of what the rest calls in them
   - writes kernel_stubs.cpp and kernel_import_table.inc for the multiplayer
@@ -32,7 +32,8 @@ MAP = HOST / "mp_addresses.txt"
 IMPORTS = ROOT / "docs" / "kernel-imports-mp.txt"
 
 LEFT_OUT = {"title_trace.cpp", "heap_trace.cpp", "pool_trace.cpp", "table_trace.cpp",
-            "anim_heap_trace.cpp", "probe.cpp", "kernel_stubs.cpp", "kernel_import_table.inc"}
+            "anim_heap_trace.cpp", "damage_flinch_trace.cpp", "probe.cpp",
+            "kernel_stubs.cpp", "kernel_import_table.inc"}
 
 # Files written for the multiplayer program alone, with its own addresses:
 # copied as they are (they compile to nothing in the single player one).

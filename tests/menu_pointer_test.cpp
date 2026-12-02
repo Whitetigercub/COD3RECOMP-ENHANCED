@@ -25,6 +25,10 @@ int main() {
     assert(ToCanvas(2560,1080,1280,540,1280,720,p)&&p.x==640&&p.y==360);
     assert(ToCanvas(1280,720,1500,360,640,480,p,true)&&p.x==640);
     assert(!ToCanvas(0,720,0,0,1280,720,p));
+    assert(ToCanvas(1280,1024,100,100,640,480,p,false,Framing::Cover));
+    assert(p.x>100&&p.x<160&&p.y>40&&p.y<55);
+    assert(ToCanvas(2560,1080,100,540,640,480,p,false,Framing::Cover)&&p.x==25&&p.y==240);
+    assert(!ToCanvas(1280,1024,-1,100,640,480,p,false,Framing::Cover));
     assert(Contains({10,20,30,40},{10,20}));
     assert(!Contains({10,20,30,40},{40,20}));
     assert(!Contains({10,20,30,40},{10,60}));

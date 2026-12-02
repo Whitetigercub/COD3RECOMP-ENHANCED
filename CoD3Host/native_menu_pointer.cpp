@@ -1,5 +1,6 @@
 #include "native_menu_pointer.h"
 #include "menu_pointer.h"
+#include "menu_mouse.h"
 #include "kernel.h"
 #include "window.h"
 #include "overlay.h"
@@ -240,12 +241,16 @@ uint32_t ValueText(uint8_t* base,const Target& t,int row) {
     }
     return 0;
 }
+bool CanvasPoint(int x,int y,MenuPointer::Point& point,bool clamp=false) {
+    RECT client{};
+    if(!GetClientRect(static_cast<HWND>(Window::Handle()),&client)) return false;
+    const auto framing=MenuMouse::RemasteredBackdrop()?MenuPointer::Framing::Cover:MenuPointer::Framing::Contain;
+    return MenuPointer::ToCanvas(client.right,client.bottom,x,y,640,480,point,clamp,framing);
+}
 int Hit(PPCContext& ctx,uint8_t* base,const Target& t,int x,int y,Control* picked=nullptr) {
     if(picked) *picked={};
-    RECT client{};
-    if(!GetClientRect(static_cast<HWND>(Window::Handle()),&client)) return -1;
     MenuPointer::Point point;
-    if(!MenuPointer::ToCanvas(client.right,client.bottom,x,y,640,480,point)) return -1;
+    if(!CanvasPoint(x,y,point)) return -1;
     uint32_t array=Guest::Read32(base,t.menu+4);
     int count=Guest::Read16(base,t.menu+38);
     if(!Valid(array)||count!=(t.modal?4:t.rows)) return -1;
@@ -359,9 +364,8 @@ void Dispatch(PPCContext& ctx,uint8_t* base,const Target& t,uint32_t action) {
         Call(ctx,base,0x824CE230,t.system,0);
 }
 void Adjust(PPCContext& ctx,uint8_t* base,const Target& t,int row,int x,int y) {
-    Control control;RECT client{};MenuPointer::Point point;
-    if(!Slider(base,t,row,control)||!GetClientRect(static_cast<HWND>(Window::Handle()),&client)||
-        !MenuPointer::ToCanvas(client.right,client.bottom,x,y,640,480,point,true)) return;
+    Control control;MenuPointer::Point point;
+    if(!Slider(base,t,row,control)||!CanvasPoint(x,y,point,true)) return;
     int wanted=MenuPointer::SliderValue(control.bounds.x,control.bounds.width,point.x,control.maximum);
     if(wanted<0) return;
     Select(ctx,base,t,row);
@@ -411,9 +415,8 @@ void Update(PPCContext& ctx,uint8_t* base) {
         Control control;
         int row=Hit(ctx,base,target,e.x,e.y,&control);
         if(e.right) {
-            RECT client{};MenuPointer::Point canvas;
-            bool inside=GetClientRect(static_cast<HWND>(Window::Handle()),&client)&&
-                MenuPointer::ToCanvas(client.right,client.bottom,e.x,e.y,640,480,canvas);
+            MenuPointer::Point canvas;
+            const bool inside=CanvasPoint(e.x,e.y,canvas);
             if(e.down) right.Down(inside?0:-1);
             else if(right.Up(inside?0:-1)) {
                 if(Trace()) { printf("menu pointer: back\n");fflush(stdout); }

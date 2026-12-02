@@ -22,6 +22,7 @@ static SHORT TestKey(int) { return held?SHORT(0x8000):0; }
 namespace Guest { uint8_t* Base=nullptr; PPCFunc* LookupModule(uint32_t) { return nullptr; } }
 namespace Window { bool HasFocus() { return focused; } void* Handle() { return reinterpret_cast<void*>(1); } }
 namespace Overlay { bool IsOpen() { return overlay; } }
+namespace MenuMouse { bool RemasteredBackdrop() { return false; } }
 PPC_FUNC_IMPL(__imp__sub_82511168) {}
 PPC_FUNC_IMPL(__imp__sub_824CDB28) {}
 static unsigned quitDispatches=0,quitDispatchRow=99;

@@ -26,6 +26,9 @@ namespace MenuMouse
     // The menu up is the title screen ("PRESS START"), which wants Start.
     bool TitleScreen();
 
+    // The title or main menu is presented using a cover viewport.
+    bool RemasteredBackdrop();
+
     // 0.5.608 (multiplayer): the team choice (Allies / Axis / Auto-assign) is
     // the menu up.
     bool TeamMenuUp();

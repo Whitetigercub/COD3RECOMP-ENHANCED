@@ -1,4 +1,5 @@
 #pragma once
+#include "DividerFilter.h"
 #include <cmath>
 #include <cstdint>
 #include <algorithm>
@@ -26,10 +27,16 @@ inline bool Contains(Rect r,Point p) {
         r.width>0&&r.height>0&&p.x>=r.x&&p.y>=r.y&&p.x<r.x+r.width&&p.y<r.y+r.height;
 }
 // Match the floor-rounded 16:9 viewport in Render::Present.
-inline bool ToCanvas(int width,int height,int x,int y,float canvasWidth,float canvasHeight,Point& p,bool clamp=false) {
+enum class Framing { Contain, Cover };
+inline bool ToCanvas(int width,int height,int x,int y,float canvasWidth,float canvasHeight,Point& p,
+                     bool clamp=false,Framing framing=Framing::Contain) {
     if(width<=0||height<=0) return false;
+    if(!clamp&&(x<0||y<0||x>=width||y>=height)) return false;
     float w=float(width),h=w/(16.0f/9.0f);
-    if(h>height) { h=float(height);w=h*(16.0f/9.0f); }
+    if(framing==Framing::Cover) {
+        const auto cover=JarcMenu::Cover(float(width),float(height));
+        w=cover.width;h=cover.height;
+    } else if(h>height) { h=float(height);w=h*(16.0f/9.0f); }
     float left=std::floor((width-w)*.5f),top=std::floor((height-h)*.5f);
     w=std::floor(w);h=std::floor(h);
     if(w<=0||h<=0||(!clamp&&!Contains({left,top,w,h},{float(x),float(y)}))) return false;

@@ -3,7 +3,7 @@
 
 **Call of Duty 3 (Xbox 360) on PC, with the fixes and improvements I want.**
 
-This is my enhanced fork of CoD3Recomp, now integrated with upstream **v0.5.851** ([PR #2](https://github.com/Whitetigercub/COD3RECOMP-ENHANCED/pull/2), merged November 12, 2026). My main focus is the campaign, not a random pile of half-finished ideas.
+This is my enhanced fork of CoD3Recomp, with upstream **v0.6.4** on the Phase 0 integration branch. My main focus is the campaign, not a random pile of half-finished ideas.
 
 The game itself is **NOT INCLUDED**. You need your own Xbox 360 version of Call of Duty 3. Legal shit, I know.
 
@@ -13,7 +13,7 @@ If you want the technical write-up, [here's the formal README](docs/README-FORMA
 
 **[FrankHUN88453/CoD3Recomp](https://github.com/FrankHUN88453/CoD3Recomp) - [hovg-N8/CoD3Recomp](https://github.com/hovg-N8/CoD3Recomp) - [my fork](https://github.com/Whitetigercub/COD3RECOMP-ENHANCED)**
 
-Frank started the recompilation project and PC renderer. hovg-N8 built extensively on top of it, including upstream v0.5.851 now integrated here. I didn't make their work and I'm not going to pretend I did.
+Frank started the recompilation project and PC renderer. hovg-N8 built extensively on top of it, including the v0.5.851 baseline and this v0.6.4 integration. I didn't make their work and I'm not going to pretend I did.
 
 The upstream project already has major campaign improvements, multiplayer features, bots, killstreaks, HDR options, performance changes, and more. **Those are NOT my additions.**
 
@@ -37,7 +37,7 @@ I've kept the older upstream READMEs in [docs/UPSTREAM-README.md](docs/UPSTREAM-
 - **Fixed the Forest bomb fuse-turning softlock** with Direct Mouse Aim on: scripted `StickSwirl` temporarily receives mouse-to-right-stick rotation; normal mouse aiming returns afterward. The rotation prompt uses a mouse/circular-arrow indicator rather than misleading `[V]`.
 - **Fixed Restart Checkpoint confirmation remaining onscreen** after mouse-clicking Yes.
 - Added experimental blood-decal projection filtering and rendering diagnostics.
-- Ported **CO-OP** from upstream **v0.5.851** 
+- Integrated upstream's experimental **two-player co-op**. Upstream v0.6.4 expands revive, weapon and interaction sync, and includes multiplayer bot and tank updates.
 
 ## Blood & Gore presets
 
@@ -103,7 +103,13 @@ The sensitivity issue remains open; older brightness reports also need recheckin
 
 See the [menu preview status](docs/MENU-POINTER-PREVIEW.md) and [bug log with reproduction/source leads](docs/MENU-SLIDER-BUGS.md). The slider fixes are deferred for a small follow-up patch.
 
-## November 2026 update: upstream integration and performance
+## Upstream v0.6.4 integration
+
+The integration branch uses the exact v0.6.4 source tag. The upstream notes cover the co-op changes, multiplayer fixes, and remaining limitations. [Source tag](https://github.com/hovg-N8/CoD3Recomp/tree/v0.6.4) · [Upstream release notes](docs/RELEASE-0.6.4-NOTES.md)
+
+Launch Enhanced directly with `CoD3.exe` or `CoD3MP.exe`. The upstream automatic updater is a standalone program for upstream installations. Keep Enhanced installations out of that launcher to protect Enhanced binaries and settings.
+
+## November 2026 update: v0.5.851 integration and performance
 
 Upstream **v0.5.851** was integrated into `main` through [PR #2](https://github.com/Whitetigercub/COD3RECOMP-ENHANCED/pull/2). Merge commit: `a3df8f01261314ed3c1a997e648d9809e0274a50`; vetted integration and follow-up fixes landed with the upstream merge and follow-up cleanup.
 
@@ -120,7 +126,7 @@ A separate clean playtest installation initially ran Forest and The Island at ex
 | Forest | 9.8 median FPS | 60.0 median FPS |
 | The Island | 14.4 median FPS | 60.0 median FPS |
 
-Forest index-buffer handling dropped from roughly **38.5 µs to 0.12 µs per draw** in the controlled comparison. The old fork (`b22188d`) and stock upstream also reproduced severe slowdowns with memory watch enabled, which makes the issue much more about the per-install configuration state than a clean merge regression.
+Forest index-buffer handling dropped from roughly **38.5 µs to 0.12 µs per draw** in the controlled comparison. The old fork (`b22188d`) and stock upstream also reproduced severe slowdowns with memory watch disabled, which makes the issue much more about the per-install configuration state than a clean merge regression.
 
 **If a fresh installation runs at unexpectedly low FPS, check F11 → Watch memory writes before assuming the renderer is broken.** Texture-pool optimisation was also different between installations, which can affect the result if the initial game setup differs.
 
