@@ -7,7 +7,7 @@ Use Python with NumPy and Pillow. Use Blender in background mode for the review 
 From the repository root, pass an owned archive, its MAIN block number, unique native MESH and SKEL name prefixes, and a fresh output directory. The optional texture name selects a diffuse TEX from the same archive.
 
 ~~~powershell
-python tools/brutal_cod3/export_body.py "..\original\char.cod" 7 "c_pnzgren_ng_body1_lod2." "skeleton_c_pnzgren_ng_body1" "..\..\work\example" --texture of_c_pnzgren_body1_c
+python tools/brutal_cod3/export_body.py "D:/private/phase2d-output/original/char.cod" 7 "c_pnzgren_ng_body1_lod2." "skeleton_c_pnzgren_ng_body1" "D:/private/phase2d-output/example" --texture of_c_pnzgren_body1_c
 ~~~
 
 body.glb contains the original coordinates transformed from native Z-up to glTF Y-up as (x,z,-y). The preview assumes one native unit equals 0.0254 metres. Native coordinates retain their original units in native.json. The GLB includes triangle order, normalized DEC3N normals, three UV sets, the material label, palette-resolved joint IDs, normalized weights and the converted inverse bind matrices. The native skeleton stores additional transform data. skeleton.bin preserves its complete original bytes, including names encoded as archive references. The accompanying JSON records resolved names and parent indices. The native reader resolves the skeleton through the MESH pointer.

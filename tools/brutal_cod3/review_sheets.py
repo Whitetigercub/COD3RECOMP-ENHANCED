@@ -2,7 +2,11 @@ import os
 from pathlib import Path
 import json
 from PIL import Image,ImageDraw,ImageFont
-root=Path(os.environ.get("COD3_BRUTAL_ASSETS", str(Path(__file__).resolve().parents[1]))).resolve()
+if not os.environ.get("COD3_BRUTAL_ASSETS"):
+    raise SystemExit("Set COD3_BRUTAL_ASSETS to a private directory outside the checkout.")
+root = Path(os.environ["COD3_BRUTAL_ASSETS"]).resolve()
+if root.is_relative_to(Path(__file__).resolve().parents[2]):
+    raise SystemExit("COD3_BRUTAL_ASSETS must be outside the checkout.")
 p=root/'renders'
 def font(size):
     try:return ImageFont.truetype('arial.ttf',size)

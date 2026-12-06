@@ -11,7 +11,14 @@ sys.path.insert(0, os.environ.get("COD3_KAPF", str(Path(__file__).resolve().pare
 import apkf, kapf, xemesh, xetex
 
 def private_root():
-    return Path(os.environ.get("COD3_BRUTAL_ASSETS", str(Path(__file__).resolve().parents[1]))).resolve()
+    value = os.environ.get("COD3_BRUTAL_ASSETS")
+    if not value:
+        raise SystemExit("Set COD3_BRUTAL_ASSETS to a private directory outside the checkout.")
+    root = Path(value).resolve()
+    checkout = Path(__file__).resolve().parents[2]
+    if root.is_relative_to(checkout):
+        raise SystemExit("COD3_BRUTAL_ASSETS must be outside the checkout.")
+    return root
 
 VERTEX = struct.Struct(">3f4B4BI6fIII")
 def digest(data):
