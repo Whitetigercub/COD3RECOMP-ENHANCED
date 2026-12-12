@@ -31,8 +31,9 @@ def append(data, payload, align=4):
     return start
 
 
-def extend_registry(data, aliases, bundle_names, mesh_registry=False):
-    """Keep the original numeric IDs. Clone only the XMPI header, sharing its bind arrays."""
+def extend_registry(data, aliases, bundle_names, mesh_names=None):
+    """Keep stock IDs and bind data. Give XMPI aliases independent mesh links."""
+    mesh_registry = mesh_names is not None
     pointers = fli.pointers(data)
     base = pointers[12]
     directory = pointers[20]
@@ -64,6 +65,22 @@ def extend_registry(data, aliases, bundle_names, mesh_registry=False):
             elif not mesh_registry and stock in SLOTS and loc - start in (0x54, 0x64, 0x74):
                 target = new_names[bundle_names[kapf.cstr(data, target)]]
             pointers[clone + loc - start] = target
+        if mesh_registry:
+            # XMPI +36 holds names. The native loader fills the +44 draw table
+            # from them. Sharing either table would draw the stock mesh.
+            count_names = word(data, start + 32)
+            count_draws = word(data, start + 40)
+            names_source = pointers[start + 36]
+            draws_source = pointers[start + 44]
+            name_slots = [i for i in range(count_names) if names_source + 4 * i in pointers]
+            if count_names != 92 or count_draws != 92 or name_slots != [0]:
+                raise ValueError(f"{stock}: unexpected XMPI render table layout")
+            if any(data[draws_source:draws_source + count_draws * 4]):
+                raise ValueError(f"{stock}: XMPI draw table is not uninitialized")
+            mesh_label = append(out, mesh_names[stock].encode("ascii") + b"\0")
+            names_new = append(out, bytes(count_names * 4))
+            draws_new = append(out, bytes(count_draws * 4))
+            pointers.update({clone + 36: names_new, clone + 44: draws_new, names_new: mesh_label})
         slot = 0
         while slot in labels:
             label = labels[slot][0]
@@ -337,7 +354,8 @@ def build(stock, damaged, output, *, probe_packing_only=False):
                 raise ValueError("reconstructed IIBS changed numeric resource identities")
         else:
             aliases = bundle_names if i == 5 else {**bundle_names, **SLOTS}
-            updated = extend_registry(data, aliases, bundle_names, mesh_registry=i == 5)
+            mesh_names = {item["stock_bundle"]: item["damaged_mesh"] for item in inventory} if i == 5 else None
+            updated = extend_registry(data, aliases, bundle_names, mesh_names=mesh_names)
         replacements[(i, index)] = updated
     if probe_packing_only:
         replacements.clear()
@@ -378,7 +396,11 @@ def build(stock, damaged, output, *, probe_packing_only=False):
         entries.append((name, path, size, block, index))
     if len(added) != 6:
         raise ValueError("expected six new archive directory entries")
-    section["entries"] = entries + added
+    # Native XMPI initialization resolves MESH names immediately. Dispatch
+    # aliases alongside the stock .xemesh entries, before loading XMPI.
+    mesh_end = 1 + max(index for index, entry in enumerate(entries)
+                       if entry[0].lower().endswith(".xemesh"))
+    section["entries"] = entries[:mesh_end] + added + entries[mesh_end:]
     output.write_bytes(compose_archive(stock_archive, parts, touched))
     reread = kapf.Archive(output)
     if reread.files() != section["entries"] or any(

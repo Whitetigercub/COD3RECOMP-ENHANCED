@@ -27,11 +27,17 @@ asset = asset[:start] + """    const auto selected = phase2fTarget.load();
 asset = replace_once(asset, "    const auto stage = (poseTick-selectedAt)/115%3;",
                      """    const auto bindTick = phase2fBoundTick.load();
     const auto sinceBind = bindTick && poseTick >= bindTick ? poseTick - bindTick : 0;
-    const auto stage = sinceBind > 420 ? 2 : sinceBind > 240 ? 1 : 0;""")
+    const auto firstColor = phase2fFirstPoseColor.load() == handle;
+    const auto stage = !firstColor ? 0u : (sinceBind / 300) % 4;
+    const auto sweep = stage >= 2 ? stage - 1 : 0;""")
 asset = replace_once(asset, "    const float range = corpse ? 99.f : 104.f;",
-                     "    const float range = corpse ? (stage == 2 ? 1100.f : stage == 1 ? 440.f : 99.f) : 104.f;")
+                     "    const float range = corpse ? (sweep == 2 ? 740.f : sweep == 1 ? 350.f : 92.f) : 104.f;")
 
 draw = (observer / "draw.inc").read_text()
+if (here / "matrix_writer.inc").exists():
+    draw = replace_once(draw, 'extern "C" uint32_t PoseWriterBefore(uint8_t*, uint32_t, uint32_t) { return 0; }\n'
+                              'extern "C" void PoseWriterAfter(uint8_t*, uint32_t, uint32_t, uint32_t, uint32_t) {}',
+                        (here / "matrix_writer.inc").read_text())
 draw = replace_once(draw, "struct AssetDraw { AssetActor actor; uint32_t command, submesh, indices; };",
                     "struct AssetDraw { AssetActor actor; uint32_t command, submesh, indices; std::shared_ptr<Phase2FMatrices> palette; };")
 draw = replace_once(draw, "        case 7995: return 2;\n        case 1704: return 3;\n        case 864: return 4;",
@@ -57,7 +63,8 @@ draw = replace_once(draw, "    drawCommands[command] = {actorDraw,command,submes
                     """    std::shared_ptr<Phase2FMatrices> palette;
     const auto target = phase2fTarget.load();
     const auto bound = phase2fBoundTick.load();
-    if (actorDraw.handle == target && bound && actorDraw.tick >= bound && actorDraw.tick - bound < 16)
+    if (actorDraw.handle == target && bound && actorDraw.tick >= bound &&
+        (actorDraw.tick - bound < 16 || phase2fFirstPoseColor.load() != target))
     {
         const auto skin = ReadWord(base, command + 136);
         const auto queue = Pointer(skin) ? ReadWord(base, skin + 8) : 0;
@@ -98,6 +105,7 @@ draw = draw[:start] + """    const bool body = lod != 0;
         static uint32_t comparedHandle = 0;
         if (lastCompared != actor.tick || comparedHandle != actor.handle)
         {
+            phase2fFirstPoseColor.store(actor.handle);
             if (comparedHandle != actor.handle)
             {
                 if (auto* dump = fopen("phase2f-first-color-92.bin", "wb"))
@@ -135,6 +143,24 @@ draw = draw[:start] + """    if (!actor.handle || actor.handle != focusActor.loa
     const auto type = actor.type == 11 ? "intact-alive" : damaged ? "damaged" : "intact-dead";
     const unsigned key = (lod - 2) + (actor.type == 11 ? 0u : damaged ? 6u : 3u);
     static std::array<uint32_t, 9> screenshotHandles{};
+    static uint32_t settledHandle{};
+    static unsigned firstDamagedSwap{};
+    if (damaged && screenshotHandles[key] != actor.handle &&
+        screenshotHandles[6] != actor.handle && screenshotHandles[7] != actor.handle &&
+        screenshotHandles[8] != actor.handle)
+        firstDamagedSwap = swap;
+    if (damaged && screenshotHandles[key] == actor.handle && settledHandle != actor.handle &&
+        firstDamagedSwap && swap > firstDamagedSwap + 10 && shotPhase.load() <= 1)
+    {
+        settledHandle = actor.handle;
+        snprintf(path, sizeof(path), "phase2f-%08X-settled-close.png", actor.handle);
+        shotLabel = path;
+        fprintf(PoseLog(), "%u PRESENT %s swap=%u h=%08X lod=%u indices=%u\\n",
+                actor.tick, path, swap, actor.handle, lod, event.indices);
+        fflush(PoseLog());
+        Overlay::RequestScreenshot();
+        return;
+    }
     if (screenshotHandles[key] == actor.handle) return;
     screenshotHandles[key] = actor.handle;
     snprintf(path, sizeof(path), "phase2f-%08X-%s-lod%u.png", actor.handle, type, lod);

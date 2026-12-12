@@ -27,6 +27,8 @@ Phase2FMatrices phase2fReference{};
 std::mutex phase2fSeenMutex;
 std::unordered_map<uint32_t, unsigned> phase2fSeenTick;
 std::atomic<uint32_t> phase2fIntactCorpseColor{};
+std::atomic<uint32_t> phase2fObservedModel{};
+std::atomic<uint32_t> phase2fFirstPoseColor{};
 
 constexpr std::array Phase2FStockBodies{
     "c_pnzgren1_lod2_multi4_1", Phase2FStockBody,
@@ -124,18 +126,34 @@ std::vector<Phase2FActor> Phase2FInventory(const uint8_t* base, uint32_t except)
     return result;
 }
 
-void Phase2FCompare(const char* stage, unsigned tick, uint32_t handle, const uint8_t* bytes)
+void Phase2FCompare(const char* stage, unsigned tick, uint32_t handle, const uint8_t* bytes,
+                    const Phase2FMatrices& reference = phase2fReference)
 {
     if (auto* file = PoseLog())
     {
         std::array<char, Phase2FBones + 1> mask{};
-        unsigned changed = 0, nonfinite = 0;
+        unsigned changed = 0, changedTransforms = 0, nonfinite = 0, zeroed = 0, initialized = 0;
         for (unsigned bone = 0; bone < Phase2FBones; ++bone)
         {
             const auto offset = bone * 64;
-            const bool mismatch = memcmp(phase2fReference.data() + offset, bytes + offset, 64) != 0;
+            const auto* old = reference.data() + offset;
+            const auto* now = bytes + offset;
+            const bool mismatch = memcmp(old, now, 64) != 0;
             mask[bone] = mismatch ? 'x' : '.';
             changed += unsigned(mismatch);
+            if (mismatch)
+            {
+                bool changedTransform = false;
+                for (unsigned word = 0; word < 16; ++word)
+                    if (word % 4 != 3 && memcmp(old + 4 * word, now + 4 * word, 4))
+                        changedTransform = true;
+                changedTransforms += changedTransform;
+                const auto zero = [](const uint8_t* data) {
+                    return std::all_of(data, data + 64, [](uint8_t value) { return value == 0; });
+                };
+                zeroed += zero(now);
+                initialized += zero(old);
+            }
             for (unsigned word = 0; word < 16; ++word)
             {
                 const auto* p = bytes + offset + 4 * word;
@@ -143,8 +161,8 @@ void Phase2FCompare(const char* stage, unsigned tick, uint32_t handle, const uin
                 nonfinite += !std::isfinite(std::bit_cast<float>(value));
             }
         }
-        fprintf(file, "%u %s h=%08X compared=92 changed=%u nonfinite=%u mask=%s\n",
-                tick, stage, handle, changed, nonfinite, mask.data());
+        fprintf(file, "%u %s h=%08X compared=92 changed=%u transforms=%u zeroed=%u initialized=%u nonfinite=%u mask=%s\n",
+                tick, stage, handle, changed, changedTransforms, zeroed, initialized, nonfinite, mask.data());
         fflush(file);
     }
 }
@@ -164,6 +182,31 @@ bool Phase2FCompatible(const uint8_t* base, uint32_t stock, uint32_t alias)
     return true;
 }
 
+bool Phase2FMeshSelections(const uint8_t* base, uint32_t stock, uint32_t alias,
+                           char part, uint32_t handle, FILE* file)
+{
+    for (unsigned lod = 0; lod < 3; ++lod)
+    {
+        const auto stockPlacement = ReadWord(base, stock + 0x58 + 16 * lod);
+        const auto aliasPlacement = ReadWord(base, alias + 0x58 + 16 * lod);
+        const auto stockTable = ReadWord(base, stockPlacement + 44);
+        const auto aliasTable = ReadWord(base, aliasPlacement + 44);
+        if (!Pointer(stockTable) || !Pointer(aliasTable) || stockTable == aliasTable) return false;
+        const auto stockMesh = ReadWord(base, stockTable);
+        const auto aliasMesh = ReadWord(base, aliasTable);
+        if (!Pointer(stockMesh) || !Pointer(aliasMesh) || stockMesh == aliasMesh) return false;
+        const auto nameRecord = ReadWord(base, aliasMesh);
+        if (!Pointer(nameRecord) || !Pointer(nameRecord + 31)) return false;
+        char expected[28]{};
+        snprintf(expected, sizeof(expected), "br_mesh_%c%u.brutal_pnz_%c%u", part, lod + 2, part, lod + 2);
+        const auto* name = reinterpret_cast<const char*>(base + nameRecord + 4);
+        fprintf(file, "%u DRAW-SELECTION h=%08X part=%c lod=%u stock=%08X alias=%08X aliasName=%.28s\n",
+                poseTick, handle, part, lod + 2, stockMesh, aliasMesh, name);
+        if (strncmp(name, expected, 28) != 0) return false;
+    }
+    return true;
+}
+
 void Phase2FFrame(PPCContext& context, uint8_t* base)
 {
     static const bool enabled = [] {
@@ -173,6 +216,8 @@ void Phase2FFrame(PPCContext& context, uint8_t* base)
     if (!enabled || !inChambois || Coop::GetMode() != Coop::Mode::Off || phase2fAbort.load()) return;
     static Phase2FSnapshot previous, bound;
     static unsigned samples = 0;
+    static unsigned selectedAt = 0, selections = 0;
+    static bool automatic = false;
     static uint32_t consumed = 0;
     const auto handle = phase2fTarget.load();
     const auto tick = phase2fBoundTick.load();
@@ -200,9 +245,26 @@ void Phase2FFrame(PPCContext& context, uint8_t* base)
         const auto elapsed = poseTick - tick;
         if (now.pose && (elapsed <= 4 || elapsed == 12 || elapsed == 120))
             Phase2FCompare("EVALUATED-CORPSE", poseTick, handle, now.matrices.data());
+        if (elapsed == 120)
+        {
+            unsigned stockActors = 0, unexpected = 0;
+            for (const auto& actor : Phase2FInventory(base, now.entity))
+            {
+                const auto body = Coop::ResName(base, actor.slots[0]);
+                const auto head = Coop::ResName(base, actor.slots[2]);
+                if (body.starts_with("brutal_pnzgren_") || head.starts_with("brutal_pnzgren_"))
+                    ++unexpected;
+                else
+                    ++stockActors;
+            }
+            fprintf(file, "%u ISOLATION h=%08X stockActors=%u otherAliased=%u\n",
+                    poseTick, handle, stockActors, unexpected);
+            fflush(file);
+            if (unexpected) return abort("another character acquired a damaged resource");
+        }
         return;
     }
-    if (poseTick % 12) return;
+    if (poseTick % (handle ? 4 : 12)) return;
     if (!handle)
     {
         FILE* request = fopen("phase2f-bind.txt", "r");
@@ -220,6 +282,7 @@ void Phase2FFrame(PPCContext& context, uint8_t* base)
             const auto position = ReadVector(base, player + 336);
             float nearest = 1650.0f * 1650.0f;
             const bool selectCorpse = std::string_view(command) == "corpse";
+            automatic = selectCorpse;
             std::lock_guard lock(phase2fSeenMutex);
             for (unsigned i = 0; i < 4096; ++i)
             {
@@ -241,6 +304,7 @@ void Phase2FFrame(PPCContext& context, uint8_t* base)
         }
         else
         {
+            automatic = false;
             const auto parsed = std::from_chars(command, command + strlen(command), requested, 16);
             if (parsed.ec != std::errc{} || *parsed.ptr) requested = 0;
             const auto entity = Phase2FEntity(base, requested);
@@ -254,6 +318,9 @@ void Phase2FFrame(PPCContext& context, uint8_t* base)
             }
         }
         consumed = serial;
+        selectedAt = poseTick;
+        ++selections;
+        phase2fFirstPoseColor.store(0);
         phase2fTarget.store(requested);
         fprintf(file, "%u BIND-TARGET h=%08X e=%08X serial=%u\n",
                 poseTick, requested, Phase2FEntity(base, requested), serial);
@@ -267,15 +334,37 @@ void Phase2FFrame(PPCContext& context, uint8_t* base)
         samples = 0;
         return;
     }
+    phase2fObservedModel.store(ReadWord(base, entity + 508));
+    if (automatic && selections < 4 && poseTick - selectedAt > 180)
+    {
+        std::lock_guard lock(phase2fSeenMutex);
+        const auto seen = phase2fSeenTick.find(handle);
+        if (seen == phase2fSeenTick.end() || poseTick - seen->second > 60)
+        {
+            fprintf(file, "%u BIND-RESELECT h=%08X expired camera visibility\n", poseTick, handle);
+            phase2fTarget.store(0);
+            consumed = 0;
+            samples = 0;
+            previous = {};
+            return;
+        }
+    }
     if (!Phase2FDead(base, entity)) return;
     if (!Phase2FSupported(base, entity)) return abort("corpse lost the supported stock composition");
     if (phase2fIntactCorpseColor.load() != handle) return;
     const auto variant = Phase2FBody(base, entity);
     const auto before = Phase2FReadCorpse(base, handle);
     if (!before.pose || !before.active) return;
+    if (previous.pose && previous.entity == before.entity && previous.matrices != before.matrices)
+        Phase2FCompare("STOCK-POSE-UPDATE", poseTick, handle, before.matrices.data(), previous.matrices);
     samples = before.entity == previous.entity && before.matrices == previous.matrices ? samples + 1 : 0;
     previous = before;
     if (samples < 6) return;
+    {
+        std::lock_guard lock(phase2fSeenMutex);
+        const auto current = phase2fSeenTick.find(handle);
+        if (current == phase2fSeenTick.end() || poseTick - current->second > 75) return;
+    }
 
     uint32_t bank = ReadWord(base, entity + 496);
     if (bank == 0xFFFFFFFFu)
@@ -289,6 +378,9 @@ void Phase2FFrame(PPCContext& context, uint8_t* base)
     if (!Phase2FCompatible(base, before.slots[0], newBody) ||
         !Phase2FCompatible(base, before.slots[2], newHead))
         return abort("native LOD records, compatibility keys or skin selectors differ");
+    if (!Phase2FMeshSelections(base, before.slots[0], newBody, 'b', handle, file) ||
+        !Phase2FMeshSelections(base, before.slots[2], newHead, 'h', handle, file))
+        return abort("the native render tables did not resolve independent body and head meshes");
 
     const auto setter = Guest::Lookup(0x8254EE80);
     const auto refresh = Guest::Lookup(0x82554D60);
@@ -320,6 +412,10 @@ void Phase2FFrame(PPCContext& context, uint8_t* base)
             poseTick, handle, entity, before.model, before.tree, before.owner,
             before.slots[0], before.slots[2], before.slots[1], before.slots[3], otherActors.size());
     fflush(file);
+    fprintf(file, "%u BIND-STATE h=%08X active=%u pose=%08X pos=%.2f,%.2f,%.2f\n",
+            poseTick, handle, before.active, before.pose,
+            std::bit_cast<float>(before.placement[0]), std::bit_cast<float>(before.placement[1]),
+            std::bit_cast<float>(before.placement[2]));
     // Both native slot selections run before the sole composite rebuild.
     if (!select(Phase2FDamagedBodies[variant], 0, newBody) || !select(Phase2FDamagedHead, 2, newHead))
     {
