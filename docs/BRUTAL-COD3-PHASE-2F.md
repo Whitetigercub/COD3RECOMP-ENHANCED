@@ -1,0 +1,29 @@
+# BRUTAL COD3 Phase 2F private prototype
+
+The archive builder and observer use locally owned Chambois files. Keep the candidate archive, extracted meshes, diagnostic builds, screenshots, saves and runtime logs in the private diagnostic workspace.
+
+## Resource preparation
+
+Run `register_variants.py STOCK_CHAR_COD PHASE_2D_CHAR_COD PRIVATE_OUTPUT_COD` using Python 3.11 or later. It finds the repository's `tools/kapf` by default. Supply `--kapf-tools` if the builder runs from a private workspace copy.
+
+The stock and Phase 2D SHA-256 values are pinned. The builder makes six separately named MESH resources and six MESHFILE bundles. The four body descriptors share those three body variants. Each descriptor preserves its own flags. A separate head-1 descriptor addresses the three matching companion variants. IIBS, XMB, XMPI and the archive directory receive the new entries. XMPI aliases share the original bind arrays. All existing model IDs remain present.
+
+| LOD | Body bundle | Head and hands bundle |
+|---|---|---|
+| 2 | `brutal_pnz_b2` | `brutal_pnz_h2` |
+| 3 | `brutal_pnz_b3` | `brutal_pnz_h3` |
+| 4 | `brutal_pnz_b4` | `brutal_pnz_h4` |
+
+APKF block 9 has capacity for complete stock relocation groups displaced by the extra meshes. Their names, GPU bytes, CPU payloads, imports and fix-up targets are checked from the rebuilt block. Cloned meshes use the Phase 2D payloads and still point to the corresponding stock skeleton and material records. All original bank limits and the ten-block count stay in effect.
+
+## Private observer
+
+`registration.inc` runs the native name lookup and records all three nested LOD records and compatibility keys. `bind_corpse.inc` implements the private debug request. The regular Enhanced build has no integration point for either snippet.
+
+For the local campaign harness, copy the observer files and `build_corpse.py` into the private `work/phase2f` folder. The latter extends the existing `work/phase2e-frames` and `work/corpse-pose-trace` diagnostics and links against the local Enhanced build. The prior diagnostics and their build products are prerequisites. Run `python -B work/phase2f/build_corpse.py --reuse` from the private diagnostic workspace.
+
+The registration observer is enabled with `COD3_PHASE2F_REGISTER=1`. Binding also requires `COD3_PHASE2F_BIND=1` and a request in the isolated process's working directory. Write `1 00004216` to `phase2f-bind.txt` to request an exact full hexadecimal handle, using the handle from the current run. `1 corpse` selects a nearby eligible corpse. `1 next` watches a nearby eligible living actor and waits for its ordinary native death. Increment the decimal request number for a new request.
+
+The debug observer checks identity, stock slots, death state, evaluated pose and recent intact color submission. It resolves both aliases and checks their three native compatibility records before calling the native setter on body slot 0 and companion slot 2. Both selections precede one composite refresh on the game thread. The observer reads the evaluated pose and animation tree. It issues no pose writes. If the setter rejects either alias, the observer tries to restore both stock slots before refreshing. If ownership becomes invalid, it stops further requests. If ownership is still valid and the rebuilt composition fails validation, it attempts a native stock restore.
+
+The trace records intact and damaged color packets by full handle and requested LOD, if the renderer submits the selected actor. A packet-correlated screenshot and its camera fallback have distinct filenames. Treat fallback captures as camera evidence. The native pass requires matching entity, palette and color-packet evidence. A successful setter return alone cannot establish visual continuity.
