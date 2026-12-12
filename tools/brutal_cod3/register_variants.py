@@ -119,7 +119,7 @@ def connected(source, keys):
         group |= edges | incoming
 
 
-def pack_resources(sources, keys, clones, replacements, modified, home):
+def pack_resources(sources, keys, clones, replacements, modified, home, material_names):
     """Lay out complete pointer groups and retain each stock reference by identity."""
     ref = sources[home]
     parts = dict(ref.parts)
@@ -142,12 +142,15 @@ def pack_resources(sources, keys, clones, replacements, modified, home):
             types[signature] = len(parts["types"])
             parts["types"].append(kind)
         if clone:
-            mesh_name, bundle_name, mesh_index = clones[(number, index)]
-            label = mesh_name if mesh_index == index else bundle_name.lower() + ".xemesh"
+            if (number, index) in material_names:
+                label = material_names[(number, index)]
+            else:
+                mesh_name, bundle_name, mesh_index = clones[(number, index)]
+                label = mesh_name if mesh_index == index else bundle_name.lower() + ".xemesh"
+                if mesh_index == index:
+                    record = modified[number].parts["files"][index]
             alias_names[(number, index)] = len(parts["pool"])
             parts["pool"].append((apkf.name_hash(label), label.encode().ljust(28, b"\0")))
-            if mesh_index == index:
-                record = modified[number].parts["files"][index]
         else:
             label = None
         cpu = replacements.get((number, index), record["cpu"])
@@ -161,6 +164,10 @@ def pack_resources(sources, keys, clones, replacements, modified, home):
     parts.update(files=[row[1] for row in rows], fixups=[], imports=[])
     trial = apkf.read(apkf.compose(parts))
     positions = {key: f["at"] - trial.image for (key, _, _), f in zip(rows, trial.files, strict=True)}
+    cloned_name_records = {
+        (number, sources[number].parts["files"][index]["name"]): record
+        for (number, index), record in alias_names.items()
+    }
     for (number, index, clone), file, _ in rows:
         src = sources[number]
         start = positions[(number, index, clone)]
@@ -169,16 +176,11 @@ def pack_resources(sources, keys, clones, replacements, modified, home):
         for offset, value in src.fixups[index]:
             if value >> 26 == 0:
                 target, delta = src.owner(4 * value)
-                is_mesh_clone = clone and (number, target, True) in positions
-                value = (positions[(number, target, bool(is_mesh_clone))] + delta) // 4
+                use_clone = clone and (number, target, True) in positions
+                value = (positions[(number, target, use_clone)] + delta) // 4
             elif value >> 26 == 63:
                 name = (value & 0x3FFFFFF) // 8
-                duplicate = None
-                if clone:
-                    mesh_index = clones[(number, index)][2]
-                    for target_index in (index, mesh_index):
-                        if src.parts["files"][target_index]["name"] == name:
-                            duplicate = alias_names[(number, target_index)]
+                duplicate = cloned_name_records.get((number, name)) if clone else None
                 value = 0xFC000000 | 8 * (pool_at[number] + name if duplicate is None else duplicate)
             else:
                 raise ValueError("unknown APKF fix-up basis")
@@ -283,6 +285,7 @@ def build(stock, damaged, output, *, probe_packing_only=False):
     candidate = kapf.Archive(damaged)
     modified = {i: repack.Source(i, {"data": candidate.block(i), "flags": 0}) for i in (7, 8, 9)}
     bundle_names, clones, move, inventory = {}, {}, set(), []
+    material_names = {}
     for i in (7, 8, 9):
         src = sources[i]
         lod = i - 5
@@ -297,6 +300,16 @@ def build(stock, damaged, output, *, probe_packing_only=False):
             bundle_names[stock_bundle] = new_bundle
             for j in (bundle, mesh):
                 clones[(i, j)] = (new_mesh, new_bundle, mesh)
+            # A directory-dispatched MLTI initializes each listed MAT in place.
+            # Reuse of a stock MAT would pass an already resolved shader as a name.
+            for dependency in sorted(src.links[bundle] | src.links[mesh]):
+                dependency_type = src.p.types[src.p.files[dependency]["type"]]["name"]
+                if dependency_type != "MAT":
+                    continue
+                key = (i, dependency)
+                if key in material_names:
+                    raise ValueError(f"{key}: material is shared between alias dispatch lists")
+                material_names[key] = f"f1_{prefix}{lod}_mat_{dependency}"
             if i == 8 or (i == 7 and kind == "head"):
                 move.update((i, j) for j in connected(src, [bundle]))
             inventory.append({"lod": lod, "slot": kind, "stock_bundle": stock_bundle,
@@ -334,11 +347,11 @@ def build(stock, damaged, output, *, probe_packing_only=False):
         for j in range(len(src.p.files)):
             home = 9 if (i, j) in move else i
             plans[home].append((i, j, False))
-            if (i, j) in clones:
+            if (i, j) in clones or (i, j) in material_names:
                 plans[home].append((i, j, True))
     where = {}
     for i, plan in plans.items():
-        block, addresses = pack_resources(sources, plan, clones, replacements, modified, i)
+        block, addresses = pack_resources(sources, plan, clones, replacements, modified, i, material_names)
         entry = section["blocks"][i]
         print(f"MAIN {i}: {len(entry['data'])} -> {len(block)} / {entry['bank']}", flush=True)
         if len(block) > entry["bank"]:
@@ -354,7 +367,7 @@ def build(stock, damaged, output, *, probe_packing_only=False):
                   if f["type"] << 16 | f["entry"] == index]
             key = (block, j)
             location, index, _ = where[(*key, False)]
-            if (*key, True) in where:
+            if key in clones and (*key, True) in where:
                 new_block, new_index, label = where[(*key, True)]
                 label = clones[key][1] + ".xemesh"
                 new_path = path[:len(path) - len(name)] + label
@@ -372,7 +385,8 @@ def build(stock, damaged, output, *, probe_packing_only=False):
         reread.block(i) != item["data"] for i, item in enumerate(section["blocks"])
     ):
         raise ValueError("archive failed structural reread")
-    return {"archive_sha256": digest(output), "models": SLOTS, "bundles": inventory}
+    return {"archive_sha256": digest(output), "models": SLOTS, "bundles": inventory,
+            "cloned_materials": list(material_names.values())}
 
 
 if __name__ == "__main__":
