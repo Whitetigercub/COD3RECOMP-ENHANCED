@@ -242,11 +242,41 @@ def digest(path):
         return file_digest(stream, "sha256").hexdigest()
 
 
-def build(stock, damaged, output):
+def compose_archive(stock, parts, changed):
+    """Keep the original on-disk encoding and metadata of untouched banks."""
+    header = bytearray(kapf.compose(parts)[:kapf.PAGE])
+    block_table = struct.unpack_from("<I", header, 0x40)[0]
+    original_table = stock.sections[0][3]
+    blocks = stock.blocks()
+    result = header
+    with Path(stock.f.name).open("rb") as src:
+        for i, block in enumerate(parts["sections"][0]["blocks"]):
+            output_at = len(result)
+            src.seek(original_table + 32 * i)
+            record = bytearray(src.read(32))
+            if i in changed:
+                data = block["data"]
+                struct.pack_into("<I", record, 4, len(data))
+                struct.pack_into("<I", record, 16, 0)
+            else:
+                offset, used, _, _, stored = blocks[i][:5]
+                src.seek(offset)
+                data = src.read(stored or used)
+            struct.pack_into("<I", record, 0, output_at)
+            result[block_table + 32 * i:block_table + 32 * (i + 1)] = record
+            result.extend(data)
+            result.extend(bytes(-len(result) % kapf.PAGE))
+    return result
+
+
+def build(stock, damaged, output, *, probe_packing_only=False):
     for path, expected in ((stock, STOCK_HASH), (damaged, DAMAGED_HASH)):
         if digest(path) != expected:
             raise ValueError(f"wrong input archive hash for {path}")
-    parts = kapf.decompose(kapf.Archive(stock))
+    stock_archive = kapf.Archive(stock)
+    if len(stock_archive.sections) != 1:
+        raise ValueError("expected the original single-section Chambois character archive")
+    parts = kapf.decompose(stock_archive)
     section = parts["sections"][0]
     touched = (5, 7, 8, 9)
     sources = {i: repack.Source(i, section["blocks"][i]) for i in touched}
@@ -286,14 +316,18 @@ def build(stock, damaged, output):
             categories, bits = iibs.read(data)
             categories["MESHFILE"].extend(bundle_names.values())
             categories["MESH"].extend(item["damaged_mesh"] for item in inventory)
-            updated = iibs.write(categories, bits)
+            # Stock objects may hold numeric IIBS identities. Preserve stock name-list
+            # order and append the aliases. The lookup tree still sorts by name hash.
+            updated = iibs.write(categories, bits, sort_names=False)
             parsed, _ = iibs.read(updated)
-            if any(sorted(parsed[key]) != sorted(value) for key, value in categories.items()):
-                raise ValueError("reconstructed IIBS did not retain all resource names")
+            if parsed != categories:
+                raise ValueError("reconstructed IIBS changed numeric resource identities")
         else:
             aliases = bundle_names if i == 5 else {**bundle_names, **SLOTS}
             updated = extend_registry(data, aliases, bundle_names, mesh_registry=i == 5)
         replacements[(i, index)] = updated
+    if probe_packing_only:
+        replacements.clear()
 
     plans = defaultdict(list)
     for i, src in sources.items():
@@ -332,7 +366,7 @@ def build(stock, damaged, output):
     if len(added) != 6:
         raise ValueError("expected six new archive directory entries")
     section["entries"] = entries + added
-    output.write_bytes(kapf.compose(parts))
+    output.write_bytes(compose_archive(stock_archive, parts, touched))
     reread = kapf.Archive(output)
     if reread.files() != section["entries"] or any(
         reread.block(i) != item["data"] for i, item in enumerate(section["blocks"])
@@ -345,6 +379,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     checkout = Path(__file__).resolve().parents[2]
     parser.add_argument("--kapf-tools", type=Path, default=checkout / "tools/kapf")
+    parser.add_argument("--probe-packing-only", action="store_true",
+                        help="leave the three stock registries intact for a non-binding diagnostic")
     parser.add_argument("stock", type=Path)
     parser.add_argument("damaged", type=Path)
     parser.add_argument("output", type=Path)
@@ -360,4 +396,5 @@ if __name__ == "__main__":
     import kapf
     import repack
 
-    print(json.dumps(build(args.stock, args.damaged, args.output), indent=2))
+    print(json.dumps(build(args.stock, args.damaged, args.output,
+                           probe_packing_only=args.probe_packing_only), indent=2))
