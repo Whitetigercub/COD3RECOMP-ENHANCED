@@ -207,6 +207,100 @@ bool Phase2FMeshSelections(const uint8_t* base, uint32_t stock, uint32_t alias,
     return true;
 }
 
+struct Phase2FBindResult
+{
+    const char* reason{};
+    bool unsafe{};
+
+    static Phase2FBindResult Unsafe(const char* reason) { return {reason, true}; }
+};
+
+Phase2FBindResult Phase2FTryBind(PPCContext& context, uint8_t* base, uint32_t handle,
+                                const Phase2FSnapshot& before, Phase2FSnapshot& bound, FILE* file)
+{
+    const auto entity = before.entity;
+    if (!Phase2FDead(base, entity) || Phase2FEntity(base, handle) != entity ||
+        !before.pose || !before.active || !Phase2FSupported(base, entity))
+        return {"target no longer has a supported evaluated corpse", false};
+    const auto variant = Phase2FBody(base, entity);
+    uint32_t bank = ReadWord(base, entity + 496);
+    if (bank == 0xFFFFFFFFu)
+    {
+        const auto set = ReadWord(base, 0x82A2AB6C);
+        if (!Pointer(set)) return {"missing level bank", true};
+        bank = ReadWord(base, set + 40);
+    }
+    const auto newBody = Phase2FResolve(context, base, bank, Phase2FDamagedBodies[variant]);
+    const auto newHead = Phase2FResolve(context, base, bank, Phase2FDamagedHead);
+    if (Coop::ResName(base, newBody) != Phase2FDamagedBodies[variant] ||
+        Coop::ResName(base, newHead) != Phase2FDamagedHead)
+        return {"damaged resources unavailable; stock kept", false};
+    if (!Phase2FCompatible(base, before.slots[0], newBody) ||
+        !Phase2FCompatible(base, before.slots[2], newHead))
+        return Phase2FBindResult::Unsafe("native LOD records, compatibility keys or skin selectors differ");
+    if (!Phase2FMeshSelections(base, before.slots[0], newBody, 'b', handle, file) ||
+        !Phase2FMeshSelections(base, before.slots[2], newHead, 'h', handle, file))
+        return Phase2FBindResult::Unsafe("the native render tables did not resolve independent body and head meshes");
+
+    const auto setter = Guest::Lookup(0x8254EE80);
+    const auto refresh = Guest::Lookup(0x82554D60);
+    if (!setter || !refresh) return Phase2FBindResult::Unsafe("native setter or refresh unavailable");
+    auto select = [&](const char* name, unsigned slot, uint32_t expected) {
+        const auto label = Coop::GuestText(base, name);
+        if (!Pointer(label)) return false;
+        auto call = Phase2FCall(context);
+        call.r3.u32 = entity;
+        call.r4.u32 = label;
+        call.r5.u32 = bank;
+        call.r6.u32 = slot;
+        setter(call, base);
+        return Coop::ModelSlot(base, entity, slot) == expected;
+    };
+    auto rebuild = [&] {
+        auto call = Phase2FCall(context);
+        call.r3.u32 = entity;
+        refresh(call, base);
+    };
+    const auto otherActors = Phase2FInventory(base, entity);
+    fprintf(file, "%u BIND-PRE h=%08X entity=%08X obj=%08X tree=%08X owner=%08X body=%08X head=%08X gear=%08X helmet=%08X actors=%zu\n",
+            poseTick, handle, entity, before.model, before.tree, before.owner,
+            before.slots[0], before.slots[2], before.slots[1], before.slots[3], otherActors.size());
+    fflush(file);
+    fprintf(file, "%u BIND-STATE h=%08X active=%u pose=%08X pos=%.2f,%.2f,%.2f\n",
+            poseTick, handle, before.active, before.pose,
+            std::bit_cast<float>(before.placement[0]), std::bit_cast<float>(before.placement[1]),
+            std::bit_cast<float>(before.placement[2]));
+    // Both native slot selections run before the sole composite rebuild.
+    if (!select(Phase2FDamagedBodies[variant], 0, newBody) || !select(Phase2FDamagedHead, 2, newHead))
+    {
+        const bool restoredBody = select(Phase2FStockBodies[variant], 0, before.slots[0]);
+        const bool restoredHead = select(Phase2FStockHead, 2, before.slots[2]);
+        return Phase2FBindResult::Unsafe(restoredBody && restoredHead ? "slot setter rejected alias; restored stock before refresh" :
+                     "slot setter rejected alias; native restore failed");
+    }
+    rebuild();
+    bound = Phase2FReadCorpse(base, handle);
+    if (!Phase2FSameOwner(before, bound))
+        return Phase2FBindResult::Unsafe("composite refresh changed native ownership or placement");
+    if (bound.animation != before.animation || bound.active != before.active ||
+        bound.slots[0] != newBody || bound.slots[2] != newHead || ReadWord(base, bound.model + 128) != newBody)
+    {
+        const bool restoredBody = select(Phase2FStockBodies[variant], 0, before.slots[0]);
+        const bool restoredHead = select(Phase2FStockHead, 2, before.slots[2]);
+        if (!restoredBody || !restoredHead) return Phase2FBindResult::Unsafe("native restore could not select both stock slots");
+        rebuild();
+        const auto restored = Phase2FReadCorpse(base, handle);
+        return Phase2FBindResult::Unsafe(Phase2FSameOwner(before, restored) && restored.slots == before.slots ?
+                     "composite validation failed; restored stock slots" : "native stock refresh failed");
+    }
+    if (otherActors != Phase2FInventory(base, entity)) return Phase2FBindResult::Unsafe("other entity model slots changed");
+    if (bound.pose) Phase2FCompare("REFRESH-CORPSE", poseTick, handle, bound.matrices.data(), before.matrices);
+    fprintf(file, "%u BOUND h=%08X obj=%08X tree=%08X owner=%08X body=%08X head=%08X stockActorsEqual=%zu\n",
+            poseTick, handle, bound.model, bound.tree, bound.owner, newBody, newHead, otherActors.size());
+    fflush(file);
+    return {};
+}
+
 void Phase2FFrame(PPCContext& context, uint8_t* base)
 {
     static const bool enabled = [] {
@@ -352,7 +446,6 @@ void Phase2FFrame(PPCContext& context, uint8_t* base)
     if (!Phase2FDead(base, entity)) return;
     if (!Phase2FSupported(base, entity)) return abort("corpse lost the supported stock composition");
     if (phase2fIntactCorpseColor.load() != handle) return;
-    const auto variant = Phase2FBody(base, entity);
     const auto before = Phase2FReadCorpse(base, handle);
     if (!before.pose || !before.active) return;
     if (previous.pose && previous.entity == before.entity && previous.matrices != before.matrices)
@@ -366,83 +459,13 @@ void Phase2FFrame(PPCContext& context, uint8_t* base)
         if (current == phase2fSeenTick.end() || poseTick - current->second > 75) return;
     }
 
-    uint32_t bank = ReadWord(base, entity + 496);
-    if (bank == 0xFFFFFFFFu)
-    {
-        const auto set = ReadWord(base, 0x82A2AB6C);
-        if (!Pointer(set)) return abort("missing level bank");
-        bank = ReadWord(base, set + 40);
-    }
-    const auto newBody = Phase2FResolve(context, base, bank, Phase2FDamagedBodies[variant]);
-    const auto newHead = Phase2FResolve(context, base, bank, Phase2FDamagedHead);
-    if (!Phase2FCompatible(base, before.slots[0], newBody) ||
-        !Phase2FCompatible(base, before.slots[2], newHead))
-        return abort("native LOD records, compatibility keys or skin selectors differ");
-    if (!Phase2FMeshSelections(base, before.slots[0], newBody, 'b', handle, file) ||
-        !Phase2FMeshSelections(base, before.slots[2], newHead, 'h', handle, file))
-        return abort("the native render tables did not resolve independent body and head meshes");
-
-    const auto setter = Guest::Lookup(0x8254EE80);
-    const auto refresh = Guest::Lookup(0x82554D60);
-    if (!setter || !refresh) return abort("native setter or refresh unavailable");
-    auto select = [&](const char* name, unsigned slot, uint32_t expected) {
-        const auto label = Coop::GuestText(base, name);
-        if (!Pointer(label)) return false;
-        auto call = Phase2FCall(context);
-        call.r3.u32 = entity;
-        call.r4.u32 = label;
-        call.r5.u32 = bank;
-        call.r6.u32 = slot;
-        setter(call, base);
-        return Coop::ModelSlot(base, entity, slot) == expected;
-    };
-    auto rebuild = [&] {
-        auto call = Phase2FCall(context);
-        call.r3.u32 = entity;
-        refresh(call, base);
-    };
-    const auto otherActors = Phase2FInventory(base, entity);
+    const auto result = Phase2FTryBind(context, base, handle, before, bound, file);
+    if (result.reason) return abort(result.reason);
     phase2fReference = before.matrices;
     if (auto* matrices = fopen("phase2f-prebind-92.bin", "wb"))
     {
         fwrite(phase2fReference.data(), 1, phase2fReference.size(), matrices);
         fclose(matrices);
     }
-    fprintf(file, "%u BIND-PRE h=%08X entity=%08X obj=%08X tree=%08X owner=%08X body=%08X head=%08X gear=%08X helmet=%08X actors=%zu\n",
-            poseTick, handle, entity, before.model, before.tree, before.owner,
-            before.slots[0], before.slots[2], before.slots[1], before.slots[3], otherActors.size());
-    fflush(file);
-    fprintf(file, "%u BIND-STATE h=%08X active=%u pose=%08X pos=%.2f,%.2f,%.2f\n",
-            poseTick, handle, before.active, before.pose,
-            std::bit_cast<float>(before.placement[0]), std::bit_cast<float>(before.placement[1]),
-            std::bit_cast<float>(before.placement[2]));
-    // Both native slot selections run before the sole composite rebuild.
-    if (!select(Phase2FDamagedBodies[variant], 0, newBody) || !select(Phase2FDamagedHead, 2, newHead))
-    {
-        const bool restoredBody = select(Phase2FStockBodies[variant], 0, before.slots[0]);
-        const bool restoredHead = select(Phase2FStockHead, 2, before.slots[2]);
-        return abort(restoredBody && restoredHead ? "slot setter rejected alias; restored stock before refresh" :
-                     "slot setter rejected alias; native restore failed");
-    }
-    rebuild();
-    bound = Phase2FReadCorpse(base, handle);
-    if (!Phase2FSameOwner(before, bound))
-        return abort("composite refresh changed native ownership or placement");
-    if (bound.animation != before.animation || bound.active != before.active ||
-        bound.slots[0] != newBody || bound.slots[2] != newHead || ReadWord(base, bound.model + 128) != newBody)
-    {
-        const bool restoredBody = select(Phase2FStockBodies[variant], 0, before.slots[0]);
-        const bool restoredHead = select(Phase2FStockHead, 2, before.slots[2]);
-        if (!restoredBody || !restoredHead) return abort("native restore could not select both stock slots");
-        rebuild();
-        const auto restored = Phase2FReadCorpse(base, handle);
-        return abort(Phase2FSameOwner(before, restored) && restored.slots == before.slots ?
-                     "composite validation failed; restored stock slots" : "native stock refresh failed");
-    }
-    if (otherActors != Phase2FInventory(base, entity)) return abort("other entity model slots changed");
-    if (bound.pose) Phase2FCompare("REFRESH-CORPSE", poseTick, handle, bound.matrices.data());
     phase2fBoundTick.store(poseTick);
-    fprintf(file, "%u BOUND h=%08X obj=%08X tree=%08X owner=%08X body=%08X head=%08X stockActorsEqual=%zu\n",
-            poseTick, handle, bound.model, bound.tree, bound.owner, newBody, newHead, otherActors.size());
-    fflush(file);
 }

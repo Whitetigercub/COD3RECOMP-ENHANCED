@@ -63,8 +63,9 @@ draw = replace_once(draw, "    drawCommands[command] = {actorDraw,command,submes
                     """    std::shared_ptr<Phase2FMatrices> palette;
     const auto target = phase2fTarget.load();
     const auto bound = phase2fBoundTick.load();
-    if (actorDraw.handle == target && bound && actorDraw.tick >= bound &&
-        (actorDraw.tick - bound < 16 || phase2fFirstPoseColor.load() != target))
+    if ((actorDraw.handle == target && bound && actorDraw.tick >= bound &&
+         (actorDraw.tick - bound < 16 || phase2fFirstPoseColor.load() != target)) ||
+        Phase3AWantsPalette(actorDraw.handle, actorDraw.tick))
     {
         const auto skin = ReadWord(base, command + 136);
         const auto queue = Pointer(skin) ? ReadWord(base, skin + 8) : 0;
@@ -81,6 +82,8 @@ draw = draw[:start] + """    const bool body = lod != 0;
     const auto level = body ? lod : CompanionLod(event.indices);
     const bool damaged = event.indices == 9486 || event.indices == 2544 || event.indices == 876 ||
         event.indices == 7995 || event.indices == 1704 || event.indices == 864;
+    Phase3AColor(actor.handle, actor.tick, actor.type, level, event.indices,
+                 body, damaged, event.palette.get());
     if (body && !damaged)
     {
         std::lock_guard guard(phase2fSeenMutex);
@@ -120,6 +123,20 @@ draw = draw[:start] + """    const bool body = lod != 0;
         }
     }
     if (body && actor.handle == focusActor.load()) renderedActor = event;""" + draw[end:]
+draw = replace_once(draw, "    auto event=renderedActor;", r'''    if (phase3aPresentedHandle)
+    {
+        snprintf(path, sizeof(path), "phase3a-%08X-damaged-lod%u.png", phase3aPresentedHandle, phase3aPresentedLod);
+        if (auto* file = Phase3ALog())
+        {
+            fprintf(file, "%u PRESENT h=%08X lod=%u image=%s\n", poseTick, phase3aPresentedHandle, phase3aPresentedLod, path);
+            fflush(file);
+        }
+        phase3aPresentedHandle = 0;
+        shotLabel = path;
+        Overlay::RequestScreenshot();
+        return;
+    }
+    auto event=renderedActor;''')
 start = draw.index("    if (!actor.handle || actor.handle != focusActor.load())")
 end = draw.index("\n}\nextern \"C\" void VisualAfterPresent", start)
 draw = draw[:start] + """    if (!actor.handle || actor.handle != focusActor.load() || cameraApplied.load() < 3)
@@ -171,9 +188,15 @@ draw = draw[:start] + """    if (!actor.handle || actor.handle != focusActor.loa
     Overlay::RequestScreenshot();""" + draw[end:]
 
 (here / "asset.inc").write_text((here / "registration.inc").read_text() + "\n" +
-                                (here / "bind_corpse.inc").read_text() + "\n" + asset)
+                                (here / "bind_corpse.inc").read_text() + "\n" +
+                                (here / "phase3a.inc").read_text() + "\n" + asset)
 (here / "draw.inc").write_text(draw)
 source = (observer / "build.py").read_text()
-source = replace_once(source, "    AssetFrame(ctx, base);\\n", "    Phase2FRegistration(ctx, base);\\n    Phase2FFrame(ctx, base);\\n    AssetFrame(ctx, base);\\n")
+source = replace_once(source, "    AssetFrame(ctx, base);\\n",
+                      "    Phase2FRegistration(ctx, base);\\n    if (Phase3ADebug()) Phase3AFrame(ctx, base);\\n    else Phase2FFrame(ctx, base);\\n    AssetFrame(ctx, base);\\n")
+source = replace_once(source, '(previous / "hooks.inc").read_text()',
+                      r'''insert((previous / "hooks.inc").read_text(),
+                                "    for (const auto& subject : EnemyWounds::poseSubjects)",
+                                "    EnemyWounds::Phase3ATreeFree(base, tree);\n")''')
 source = source.replace("#include <cstdio>\\n", "#include <cstdio>\\n#include <charconv>\\n#include <vector>\\n")
 exec(compile(source, str(here / "build.py"), "exec"), {"__file__": str(here / "build.py"), "__name__": "__main__"})
