@@ -136,10 +136,14 @@ All 22 repository regression checks pass (also against the feature
 branch's own sources). MP-only by construction (the swap code is
 `#ifdef COD3_MP`, and the checkbox is hidden in the SP executable); SP
 is unaffected — see the campaign assessment in `tools/jolly/README.md`.
-Actual F11 menu clicking was not verified: repeated automated attempts
-(verify-jolly10/12/14/16/17/18) coincided with load stalls and were
-stopped per direction; the live toggle path is verified via
-`COD3_JOLLY_FLIP_AT` instead.
+Actual F11 menu clicking was verified manually in manual-launch-1
+(2026-12-14): F11 → Multiplayer → *Make Soldiers More Jolly* checked
+shows Santa hats, unchecked restores stock helmets (user screenshots;
+session log shows multiple live apply/restore cycles and the ini flip
+persisted by Apply). Automated F11 posting had been stopped per
+direction after repeated load-stall coincidences
+(verify-jolly10/12/14/16/17/18); the live toggle path is also verified
+via `COD3_JOLLY_FLIP_AT` (verify-jolly7).
 
 ## Campaign compatibility (MP bots vs campaign NPCs): PARTIAL pipeline, INCOMPATIBLE as BRUTAL validation
 

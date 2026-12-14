@@ -137,16 +137,15 @@ exercise live ON→OFF→ON toggling headlessly.
   checkout (feature files copied in) and compiled against the feature
   branch's own `CoD3Host` sources (clang-cl `/O2`; blood_test needs
   `/O2` + a 16MB stack for its multi-array main frame).
-- **Actual F11 menu interaction**: NOT verified — automation stopped per
-  direction after repeated attempts (verify-jolly10/12/14/16/17/18):
-  posting F11/mouse messages to the game window during scripted station
-  runs reliably coincided with the game stalling or crashing during
-  map loading on this machine (guest thread spin-up at the fixed-time
-  console commands; plain launch_lab control runs without the driver
-  pass). The toggle logic itself is verified live via
-  `COD3_JOLLY_FLIP_AT` (above); the menu wiring is the same
-  settings/overlay path as every other F11 option. Manual F11 clicking
-  remains the outstanding check for a human session.
+- **Actual F11 menu interaction**: VERIFIED MANUALLY (2026-12-14,
+  manual-launch-1 session). Automated posting of F11/mouse messages
+  during scripted runs repeatedly coincided with load stalls/crashes
+  and was stopped per direction; the user then drove the real menu by
+  hand: F11 → Multiplayer tab → *Make Soldiers More Jolly* checked
+  shows both station soldiers in red Santa hats, unchecked restores
+  stock helmets (user screenshots). The session log corroborates
+  multiple live cycles (5 apply / 4 restore rounds across all 20
+  meshes) and the ini flip 1→0 persisted by Apply during the session.
 - **SP hidden**: the checkbox is `#ifdef COD3_MP` in the Multiplayer tab
   and removed from the SP-only Gameplay tab; the SP binary contains
   neither the label nor the tooltip (strings check), and the SP exe
