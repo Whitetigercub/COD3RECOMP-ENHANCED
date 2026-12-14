@@ -133,9 +133,24 @@ exercise live ON→OFF→ON toggling headlessly.
 - **Performance**: station median 60.0 fps on and off (frame-capped);
   median cpu 0.93ms on vs 1.19ms off in the two station runs — no
   measurable regression.
-- **Regressions**: all 22 repository checks pass (`tests/` in the main
-  checkout, clang-cl `/O2`, feature files copied in; blood_test needs
+- **Regressions**: all 22 repository checks pass, both in the main
+  checkout (feature files copied in) and compiled against the feature
+  branch's own `CoD3Host` sources (clang-cl `/O2`; blood_test needs
   `/O2` + a 16MB stack for its multi-array main frame).
+- **Actual F11 menu interaction**: NOT verified — automation stopped per
+  direction after repeated attempts (verify-jolly10/12/14/16/17/18):
+  posting F11/mouse messages to the game window during scripted station
+  runs reliably coincided with the game stalling or crashing during
+  map loading on this machine (guest thread spin-up at the fixed-time
+  console commands; plain launch_lab control runs without the driver
+  pass). The toggle logic itself is verified live via
+  `COD3_JOLLY_FLIP_AT` (above); the menu wiring is the same
+  settings/overlay path as every other F11 option. Manual F11 clicking
+  remains the outstanding check for a human session.
+- **SP hidden**: the checkbox is `#ifdef COD3_MP` in the Multiplayer tab
+  and removed from the SP-only Gameplay tab; the SP binary contains
+  neither the label nor the tooltip (strings check), and the SP exe
+  starts to the title cleanly.
 - **Persistence**: `jolly_soldiers` round-trips through the existing
   settings load/save ( exercised in both states across the runs above).
 

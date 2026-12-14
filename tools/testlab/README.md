@@ -132,9 +132,14 @@ poses hatted), verify-jolly8-far (poses to 2000u; the game stayed on
 LOD2/LOD3 there, so LOD4 is readback-verified rather than pictured),
 verify-jolly9-war (roaming War bots, hats in motion incl. a Wehrmacht
 soldier), verify-jolly6-off (stock helmets untouched, same 60 fps).
-All 22 repository regression checks pass. MP-only by construction (the
-swap code is `#ifdef COD3_MP`); SP is unaffected — see the campaign
-assessment in `tools/jolly/README.md`.
+All 22 repository regression checks pass (also against the feature
+branch's own sources). MP-only by construction (the swap code is
+`#ifdef COD3_MP`, and the checkbox is hidden in the SP executable); SP
+is unaffected — see the campaign assessment in `tools/jolly/README.md`.
+Actual F11 menu clicking was not verified: repeated automated attempts
+(verify-jolly10/12/14/16/17/18) coincided with load stalls and were
+stopped per direction; the live toggle path is verified via
+`COD3_JOLLY_FLIP_AT` instead.
 
 ## Campaign compatibility (MP bots vs campaign NPCs): PARTIAL pipeline, INCOMPATIBLE as BRUTAL validation
 
