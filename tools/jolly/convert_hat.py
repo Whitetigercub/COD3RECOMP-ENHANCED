@@ -5,8 +5,16 @@ Usage (from repo root):
   python -I tools/jolly/convert_hat.py \
       --obj tools/jolly/santa_hat_lod2.obj \
       --archive <private-game>/mp/rouen/rouen.cod --block 16 \
-      --mesh-prefix c_uspriv_ng_helm1_lod2 --skel-prefix skeleton_c_uspriv_ng_helm1_ \
-      --out tools/jolly/hat_us1_lod2_data.h
+      --mesh-prefix c_uspriv_ng_helm1_lod2 --auto-fit \
+      --out CoD3Host/jolly_hat_us1_lod2_data.h --name Us1Lod2
+
+--auto-fit places the hat from the stock mesh's own bind box using the
+approved US-Lod2 ratios (brim radius 0.9605 x half-width, brim base at
+0.4075 of the box height, centred on the box), so every model/LOD keeps
+the approved appearance relative to its own helmet. The skeleton is
+resolved through the mesh's own SKEL reference (name-pool names are
+truncated and collide). See tools/jolly/README.md for the full pipeline
+and the per-model/LOD generation table.
 
 The hat is fitted into the stock helmet's bind pose (position box, forward
 axis, scale/height constants below, overridable for iteration). Skinning
@@ -31,6 +39,7 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tools" / "kapf"))
 sys.path.insert(0, str(REPO / "tools" / "brutal_cod3"))
+import apkf  # noqa: E402
 import kapf  # noqa: E402
 import native  # noqa: E402
 
@@ -50,6 +59,21 @@ def parse_obj(path):
             if len(idx) == 3:
                 faces.append((idx[0], idx[1], idx[2], material))
     return np.array(verts, dtype=np.float64), faces
+
+
+def load_body(archive_path, block, mesh_prefix):
+    """Load a stock skinned surface, resolving its SKEL via the mesh's own
+    reference (name-pool names are truncated to 28 chars and collide, so
+    selecting the skeleton by name prefix is ambiguous)."""
+    arch = kapf.Archive(archive_path)
+    pack = apkf.read(arch.block(block))
+    meshes = [f for f in pack.files if pack.types[f["type"]]["name"] == "MESH" and f["name"].startswith(mesh_prefix)]
+    assert len(meshes) == 1, f"{mesh_prefix}: {len(meshes)} MESH matches in block {block}"
+    mesh = meshes[0]
+    skel_at = native.target(pack, mesh["at"] + 16)
+    skels = [f for f in pack.files if pack.types[f["type"]]["name"] == "SKEL" and f["at"] == skel_at]
+    assert len(skels) == 1, f"{mesh_prefix}: skeleton ref {skel_at:#x} matched {len(skels)} SKEL"
+    return native.Body(pack, mesh, skels[0])
 
 
 def dec3n(vec):
@@ -105,18 +129,36 @@ def main():
     ap.add_argument("--archive", required=True)
     ap.add_argument("--block", type=int, required=True)
     ap.add_argument("--mesh-prefix", required=True)
-    ap.add_argument("--skel-prefix", required=True)
+    ap.add_argument("--skel-prefix", default=None,
+                    help="optional: only as a sanity hint; the SKEL is resolved via the mesh reference")
     ap.add_argument("--out", required=True)
     ap.add_argument("--forward", choices=("-y", "+y"), default="-y")
-    ap.add_argument("--scale", type=float, default=36.4)
-    ap.add_argument("--z0", type=float, default=66.8)
+    ap.add_argument("--scale", type=float, default=32.0)
+    ap.add_argument("--z0", type=float, default=69.0)
     ap.add_argument("--centre-x", type=float, default=0.0)
     ap.add_argument("--centre-y", type=float, default=-1.96)
+    ap.add_argument("--auto-fit", action="store_true")
+    ap.add_argument("--no-embed-textures", action="store_true",
+                    help="omit the atlas/grey PNG arrays (shared from the US LOD2 header in the host)")
     ap.add_argument("--name", default="Us1Lod2")
     args = ap.parse_args()
 
     verts_b, faces_b = parse_obj(args.obj)
     print(f"blender: {len(verts_b)} verts, {len(faces_b)} tris")
+
+    # Stock template first: --auto-fit derives the placement from its box.
+    body = load_body(args.archive, args.block, args.mesh_prefix)
+    stock_pos = body.pos
+    if args.auto_fit:
+        lo_s, hi_s = stock_pos.min(axis=0), stock_pos.max(axis=0)
+        xhalf = (hi_s[0] - lo_s[0]) / 2.0
+        zspan = hi_s[2] - lo_s[2]
+        args.centre_x = float((lo_s[0] + hi_s[0]) / 2.0)
+        args.centre_y = float((lo_s[1] + hi_s[1]) / 2.0)
+        args.scale = 0.9605 * xhalf / 0.154
+        args.z0 = float(lo_s[2] + 0.4075 * zspan)
+        print(f"auto-fit from stock box {lo_s.round(2)}..{hi_s.round(2)}: centre "
+              f"({args.centre_x:.3f},{args.centre_y:.3f}) scale {args.scale:.3f} z0 {args.z0:.3f}")
 
     # Fit transform: blender (x fwd, y lat, z up) -> bind space.
     # fwd = (0,-1,0) or (0,+1,0); lat = (+1,0,0); up = (0,0,1).
@@ -213,9 +255,7 @@ def main():
     binormals_out = np.array(binormals_out)
 
     # Skinning transfer from stock helmet (nearest bind-space vertex).
-    arch = kapf.Archive(args.archive)
-    body = native.load(arch, args.block, args.mesh_prefix, args.skel_prefix)
-    stock_pos = body.pos
+    # (body/stock_pos already loaded above for --auto-fit.)
     slots = np.zeros((len(verts), 4), dtype=int)
     weights = np.zeros((len(verts), 4), dtype=int)
     for i, p in enumerate(verts):
@@ -296,7 +336,7 @@ def main():
         f.write(f"static const uint32_t kJollyHat{name}IndexCount = {len(indices)};\n")
         f.write(f"static const float kJollyHat{name}BoxLo[3] = {{ {lo[0]:.4f}f, {lo[1]:.4f}f, {lo[2]:.4f}f }};\n")
         f.write(f"static const float kJollyHat{name}BoxHi[3] = {{ {hi[0]:.4f}f, {hi[1]:.4f}f, {hi[2]:.4f}f }};\n")
-        for label, data in (("AtlasPng", atlas_png), ("GreyPng", grey_png)):
+        for label, data in (() if args.no_embed_textures else (("AtlasPng", atlas_png), ("GreyPng", grey_png))):
             f.write(f"static const uint8_t kJollyHat{label}[] = {{\n")
             for i in range(0, len(data), 16):
                 f.write("    " + ", ".join(str(x) for x in data[i:i+16]) + ",\n")
