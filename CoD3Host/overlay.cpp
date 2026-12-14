@@ -808,6 +808,9 @@ namespace
                     ImGui::Checkbox("Improved sprint stamina (solo campaign)", &g_edit.improvedSprintStamina);
                     if (ImGui::IsItemHovered())
                         ImGui::SetTooltip("Sprint three times as long and refill stamina 40%% faster. The recovery delay still applies.");
+                    ImGui::Checkbox("Make Soldiers More Jolly", &g_edit.jollySoldiers);
+                    if (ImGui::IsItemHovered())
+                        ImGui::SetTooltip("Increases festive spirit. Does not improve morale.");
                     ImGui::Separator();
                     ImGui::TextUnformatted("Hitmarkers");
                     ImGui::Checkbox("Enable hitmarkers", &g_edit.hitmarkers);
@@ -912,6 +915,9 @@ namespace
                     ImGui::InputText("Public game name", g_edit.serverName, sizeof(g_edit.serverName));
                     ImGui::SameLine();
                     ImGui::TextDisabled("(empty: your name's game)");
+                    ImGui::Checkbox("Make Soldiers More Jolly", &g_edit.jollySoldiers);
+                    if (ImGui::IsItemHovered())
+                        ImGui::SetTooltip("Increases festive spirit. Does not improve morale.");
                     ImGui::Separator();
                     ImGui::TextUnformatted("Network");
                     const Net::Summary net = Net::Status();

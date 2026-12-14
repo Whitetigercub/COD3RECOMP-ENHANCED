@@ -11772,6 +11772,7 @@ namespace
     std::mutex g_bodyLock;
 }
 static void WorldFitSeeMesh(uint8_t* base, const std::string& mesh, uint32_t at);   // below MakeMg42Body
+static void JollySeeMesh(uint8_t* base, const std::string& mesh, uint32_t at);      // below WorldFitFrame
 namespace { bool MeshBuffer(uint8_t* base, uint32_t mesh, uint32_t& buffer, uint32_t& vertices, uint32_t& stride); }   // below (0.5.652: the Webley's probe)
 extern "C" PPC_FUNC(__imp__sub_82446AB8);
 PPC_FUNC(sub_82446AB8)
@@ -11797,6 +11798,7 @@ PPC_FUNC(sub_82446AB8)
             const std::string mesh = ReadText(base, Guest::Read32(base, names + 4 * i), 64);
             const uint32_t slot = found + 4 * i;
             WorldFitSeeMesh(base, mesh, Guest::Read32(base, slot));
+            JollySeeMesh(base, mesh, Guest::Read32(base, slot));
             // 0.5.652: THE WEBLEY'S PROBE: the pistols' meshes (the Colt's and
             // the P38's parts), their layout and their first vertices, to put
             // CoD2's Webley in a pistol's place: the declaration (+0xC0, the
@@ -12353,6 +12355,158 @@ namespace
         if (m == g_worldMeshes.end() || m->second.applied.empty() || m->second.applied == "as loaded") return nullptr;
         return m->second.box;
     }
+
+    // Make Soldiers More Jolly (V1): Santa hats by warping the helmet
+    // meshes in place (their vertices as loaded are kept by Keep(), so
+    // turning it off writes the originals back). The warp is parametric in
+    // the helmet's own box (bind pose): the bottom band becomes a thick fur
+    // brim, the crown rises to a forward-drooping tip, and the top verts
+    // cluster into a pom-pom ball. Skinning weights, materials, LOD choice
+    // (each Lod2/3/4 helmet mesh is warped on its own), lighting and
+    // shadows stay the game's own; only positions (and, where the layout
+    // is the known 52/60-byte one, packed normals and the colour word)
+    // change. Selection: any draw mesh whose name holds "helmmp"
+    // (c_*_ng_Lod*_helmMP*.xemesh resources), registered by JollySeeMesh.
+    std::map<uint32_t, std::string> g_jollyHelmets;   // mesh -> name as seen
+    std::set<uint32_t> g_jollyTold;                   // meshes already logged
+
+    uint32_t JollyPackDir(const float n[3], bool reversed, uint32_t keepTop)
+    {
+        const int xs = reversed ? 20 : 0, zs = reversed ? 0 : 20;
+        auto enc = [](float v) { int k = int(lroundf(v * 511.0f)); return uint32_t((k < -511 ? -511 : k > 511 ? 511 : k) & 0x3FF); };
+        return (keepTop & 0xC0000000u) | (enc(n[0]) << xs) | (enc(n[1]) << 10) | (enc(n[2]) << zs);
+    }
+
+    void JollyWarpWrite(uint8_t* base, uint32_t mesh, WorldMesh& m)
+    {
+        const uint32_t step = m.stride / 4;
+        if (!m.originalBox.valid || step < 3 || m.vertices == 0) return;
+        const float* lo = m.originalBox.lo;
+        const float* hi = m.originalBox.hi;
+        const float cx = (lo[0] + hi[0]) * 0.5f, cy = (lo[1] + hi[1]) * 0.5f;
+        const float W = std::max(hi[2] - lo[2], 0.01f);
+        std::vector<std::array<float, 3>> warped(m.vertices);
+        std::vector<float> along(m.vertices, 0.0f);   // crown parameter (pom-pom at the top)
+        float R0 = 0.01f;
+        for (uint32_t i = 0; i < m.vertices; i++)
+        {
+            const uint32_t* src = &m.original[size_t(i) * step];
+            const float dx = AsFloat(src[0]) - cx, dy = AsFloat(src[1]) - cy;
+            R0 = std::max(R0, std::hypot(dx, dy));
+        }
+        WorldFit::Box box;
+        for (uint32_t i = 0; i < m.vertices; i++)
+        {
+            const uint32_t* src = &m.original[size_t(i) * step];
+            const float p[3] = { AsFloat(src[0]), AsFloat(src[1]), AsFloat(src[2]) };
+            const float dx = p[0] - cx, dy = p[1] - cy, r = std::hypot(dx, dy);
+            const float th = r > 1e-6f ? std::atan2(dy, dx) : 0.0f;
+            const float t = std::clamp((p[2] - lo[2]) / W, 0.0f, 1.0f);
+            const float fr = r / R0;
+            float rr, zz, ax = cx, ay = cy;
+            if (t < 0.22f)
+            {
+                const float u = t / 0.22f;
+                rr = std::max(r, R0 * 0.80f) * 1.15f;
+                zz = lo[2] + (0.01f + 0.15f * u) * W;
+            }
+            else
+            {
+                const float u = (t - 0.22f) / 0.78f;
+                along[i] = u;
+                // Model forward is -x (verify-jolly1: the +x bend went
+                // backward); the tip droops forward and down.
+                ax = cx - 0.90f * R0 * u * u;
+                ay = cy + 0.15f * R0 * u * u;
+                rr = R0 * (1.08f - 0.75f * u * u * u) * (0.25f + 0.75f * fr);
+                zz = lo[2] + (0.16f + 1.45f * u) * W - 0.35f * W * u * u * u;
+            }
+            warped[i] = { ax + rr * std::cos(th), ay + rr * std::sin(th), zz };
+        }
+        // Pom-pom: the crown's top verts gather on a ball at the tip.
+        const float tip[3] = { cx - 0.98f * R0, cy + 0.16f * R0, lo[2] + 1.22f * W };
+        const float pomR = 0.38f * R0;
+        for (uint32_t i = 0; i < m.vertices; i++)
+        {
+            if (along[i] <= 0.85f) continue;
+            float d[3] = { warped[i][0] - tip[0], warped[i][1] - tip[1], warped[i][2] - tip[2] };
+            const float len = std::hypot(d[0], std::hypot(d[1], d[2]));
+            if (len < 1e-6f) { d[0] = 0; d[1] = 0; d[2] = 1; }
+            else for (int c = 0; c < 3; c++) d[c] /= len;
+            warped[i] = { tip[0] + d[0] * pomR, tip[1] + d[1] * pomR, tip[2] + d[2] * pomR };
+        }
+        for (const auto& q : warped) box.Add(q.data());
+        // Normals from the warped triangles (52-byte vertices only, whose
+        // packed-normal word WorldFit::TurnPacked already knows).
+        std::vector<std::array<float, 3>> normals;
+        if (m.stride == 52)
+        {
+            normals.assign(m.vertices, { 0, 0, 0 });
+            const uint32_t idesc = Guest::Read32(base, mesh + 0x40 + 96);
+            const uint32_t indices = idesc ? Guest::Read32(base, idesc + 24) : 0, indexBytes = idesc ? Guest::Read32(base, idesc + 28) : 0;
+            for (uint32_t t = 0; indices && t + 6 <= indexBytes; t += 6)
+            {
+                uint32_t v[3]; bool ok = true;
+                for (int k = 0; k < 3 && ok; k++) { v[k] = Guest::Read16(base, indices + t + 2 * k); ok = v[k] < m.vertices; }
+                if (!ok) continue;
+                const float* a = warped[v[0]].data();
+                const float e1[3] = { warped[v[1]][0] - a[0], warped[v[1]][1] - a[1], warped[v[1]][2] - a[2] };
+                const float e2[3] = { warped[v[2]][0] - a[0], warped[v[2]][1] - a[2], warped[v[2]][2] - a[2] };
+                const float n[3] = { e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0] };
+                for (int k = 0; k < 3; k++) for (int c = 0; c < 3; c++) normals[v[k]][c] += n[c];
+            }
+            for (auto& n : normals) { const float len = std::hypot(n[0], std::hypot(n[1], n[2])); if (len > 1e-9f) for (int c = 0; c < 3; c++) n[c] /= len; }
+        }
+        // Colour word: the known skinned layouts put it at byte 48 (word 12
+        // of 60-byte vertices); 52-byte layouts are logged once for the
+        // record and left alone until their element is confirmed.
+        const int colorWord = m.stride == 60 ? 12 : -1;
+        for (uint32_t i = 0; i < m.vertices; i++)
+        {
+            const uint32_t* src = &m.original[size_t(i) * step];
+            const uint32_t dst = m.buffer + m.stride * i;
+            Guest::Write32(base, dst, AsWord(warped[i][0]));
+            Guest::Write32(base, dst + 4, AsWord(warped[i][1]));
+            Guest::Write32(base, dst + 8, AsWord(warped[i][2]));
+            if (m.stride == 52 && !normals.empty())
+            {
+                const float len = std::hypot(normals[i][0], std::hypot(normals[i][1], normals[i][2]));
+                if (len > 1e-9f) Guest::Write32(base, dst + 12, JollyPackDir(normals[i].data(), m.reversed, src[3]));
+            }
+            if (colorWord >= 0)
+            {
+                const float t = std::clamp((AsFloat(src[2]) - lo[2]) / W, 0.0f, 1.0f);
+                const bool white = t < 0.22f || along[i] > 0.85f;
+                const uint32_t rgb = white ? 0x00FFFFFFu : 0x00FF0000u;
+                Guest::Write32(base, dst + 4u * uint32_t(colorWord), (src[colorWord] & 0xFF000000u) | rgb);
+            }
+        }
+        for (int w = 0; w < 3; w++) m.wrote[w] = Guest::Read32(base, m.buffer + 4 * w);
+        for (int c = 0; c < 3; c++)
+        {
+            Guest::Write32(base, mesh + 0x40 + 32 + 4 * c, AsWord(box.lo[c] - 1.0f));
+            Guest::Write32(base, mesh + 0x40 + 48 + 4 * c, AsWord(box.hi[c] + 1.0f));
+        }
+        const float center[3] = { (box.lo[0] + box.hi[0]) * 0.5f, (box.lo[1] + box.hi[1]) * 0.5f, (box.lo[2] + box.hi[2]) * 0.5f };
+        const float diag = std::hypot(box.hi[0] - box.lo[0], std::hypot(box.hi[1] - box.lo[1], box.hi[2] - box.lo[2]));
+        for (int k = 0; k < 2; k++)
+        {
+            const uint32_t at = mesh + (k == 0 ? 32u : 0x40 + 16u);
+            for (int c = 0; c < 3; c++) Guest::Write32(base, at + 4 * c, AsWord(center[c]));
+            Guest::Write32(base, at + 12, AsWord(diag * 0.75f));
+        }
+        if (g_jollyTold.insert(mesh).second)
+        {
+            printf("jolly: helmet %08X (%s) hat-shaped: %u vertices, stride %u, decl at %08X:",
+                   mesh, g_jollyHelmets[mesh].c_str(), m.vertices, m.stride, Guest::Read32(base, mesh + 0x40 + 112));
+            const uint32_t decl = Guest::Read32(base, mesh + 0x40 + 112);
+            if (decl >= mesh && decl < mesh + 0x400) for (int w = 0; w < 24; w++) printf(" %08X", Guest::Read32(base, decl + 4 * w));
+            printf("\n  first vertex:");
+            for (uint32_t w = 0; w < step && w < 16; w++) printf(" %08X", Guest::Read32(base, m.buffer + 4 * w));
+            printf("\n");
+            fflush(stdout);
+        }
+    }
 }
 static void WorldFitSeeMesh(uint8_t* base, const std::string& mesh, uint32_t at)
 {
@@ -12373,6 +12527,43 @@ static void WorldFitSeeMesh(uint8_t* base, const std::string& mesh, uint32_t at)
         if ((said < 400 && said++ < 400)) { printf("world fit: mesh %s at %08X\n", mesh.c_str(), at); fflush(stdout); }
     }
 }
+static void JollySeeMesh(uint8_t* base, const std::string& mesh, uint32_t at)
+{
+    (void)base;
+    if (!at || WorldFit::Lower(mesh).find("helmmp") == std::string::npos) return;
+    std::lock_guard<std::mutex> guard(g_worldLock);
+    if (g_jollyHelmets.emplace(at, mesh).second)
+    {
+        printf("jolly: helmet mesh %s at %08X\n", mesh.c_str(), at);
+        fflush(stdout);
+    }
+}
+
+// Once a frame beside WorldFitFrame: warp the registered helmet meshes
+// while the setting is on, write the originals back when it turns off.
+void JollyFrame(uint8_t* base)
+{
+    if (g_jollyHelmets.empty()) return;
+    const bool on = Settings::JollySoldiers();
+    std::lock_guard<std::mutex> guard(g_worldLock);
+    for (auto& [mesh, name] : g_jollyHelmets)
+    {
+        WorldMesh* m = Keep(base, mesh);
+        if (!m) continue;
+        if (on && m->applied != "jolly")
+        {
+            JollyWarpWrite(base, mesh, *m);
+            m->applied = "jolly";
+        }
+        else if (!on && m->applied == "jolly")
+        {
+            WriteMesh(base, mesh, *m, WorldFit::Transform{});
+            printf("jolly: helmet %08X (%s) restored\n", mesh, name.c_str());
+            fflush(stdout);
+        }
+    }
+}
+
 // Once a frame in a match (from MpFixesMg42View).
 void WorldFitFrame(uint8_t* base)
 {
@@ -12565,6 +12756,7 @@ int32_t MpFixesCampaignWeaponNumber(const char* name)
 void MpFixesMg42View(uint8_t* base, uint32_t held)
 {
     WorldFitFrame(base);   // 0.5.206: the campaign guns' third-person models
+    JollyFrame(base);      // Make Soldiers More Jolly: Santa hats (helmets)
     MpFixesEnfieldStock(base, held);
     // The new scoped Lee-Enfield intermittently blacks out on ADS. Keep the
     // transition trace lightweight; a forced full-frame renderer dump here

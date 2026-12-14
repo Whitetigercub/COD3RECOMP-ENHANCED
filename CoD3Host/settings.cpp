@@ -135,6 +135,12 @@ bool Settings::EnemyWoundsEnabled()
     return g_values.enemyWounds;
 }
 
+bool Settings::JollySoldiers()
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return g_values.jollySoldiers;
+}
+
 int Settings::DamageFlinch()
 {
     std::lock_guard<std::mutex> lock(g_mutex);
@@ -346,6 +352,7 @@ void Settings::Load(const std::filesystem::path& exeDirectory)
             else if (key == "blood_cloud_opacity") v.blood.cloudOpacity = float(atof(value.c_str()));
             // Retain the old toggle's key and values for the style selector.
             else if (key == "enemy_wounds") v.enemyWounds = value == "1";
+            else if (key == "jolly_soldiers") v.jollySoldiers = value == "1";
             else if (key == "blood_stain_variation") {
                 if (value == "0" || value == "1") v.blood.stainVariation = value == "1";
             }
@@ -502,6 +509,7 @@ void Settings::Save()
         fprintf(file, "blood_cloud_size = %.3f\nblood_cloud_opacity = %.3f\nblood_spray_style = %d\n", v.blood.cloudSize,v.blood.cloudOpacity,v.blood.directionalSprays?1:0);
         fprintf(file, "blood_stain_variation = %d\n", v.blood.stainVariation ? 1 : 0);
         fprintf(file, "enemy_wounds = %d\n", v.enemyWounds ? 1 : 0);
+        fprintf(file, "jolly_soldiers = %d\n", v.jollySoldiers ? 1 : 0);
         fprintf(file, "hitmarkers = %d\nhitmarker_sound = %d\nhitmarker_red_kill = %d\nhitmarker_size = %d\nhitmarker_opacity = %d\nhitmarker_duration = %d\nhitmarker_volume = %d\n",
             v.hitmarkers, v.hitmarkerSound, v.hitmarkerRedKill, v.hitmarkerSize, v.hitmarkerOpacity, v.hitmarkerDuration, v.hitmarkerVolume);
         fprintf(file, "button_prompts = %d\n", v.buttonPrompts);   // 0.5.478
