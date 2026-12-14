@@ -118,6 +118,24 @@ materials/lighting; walk leg at ~213 u/s after pose steps; health 100
 through the restart prematch GO. verify-station3 (player Axis from the
 north pool) shows the German pair from the other side.
 
+## Make Soldiers More Jolly (custom Santa hats) — final verification
+
+The optional F11 **Make Soldiers More Jolly** feature (off by default,
+`jolly_soldiers` in the ini) swaps genuine Blender-authored Santa-hat
+geometry onto US-private and Wehrmacht MP helmets at LOD2/3/4; see
+`tools/jolly/README.md` for the conversion pipeline. Station evidence
+(2026-12-14): verify-jolly5 (approved US LOD2 appearance: red crown,
+white brim/pom-pom, forward droop, eyes clear), verify-jolly7-final
+(all 20 meshes swapped with readback, live OFF at 98s / ON at 110s via
+`COD3_JOLLY_FLIP_AT`, map restart at 130s with pose persistence, far
+poses hatted), verify-jolly8-far (poses to 2000u; the game stayed on
+LOD2/LOD3 there, so LOD4 is readback-verified rather than pictured),
+verify-jolly9-war (roaming War bots, hats in motion incl. a Wehrmacht
+soldier), verify-jolly6-off (stock helmets untouched, same 60 fps).
+All 22 repository regression checks pass. MP-only by construction (the
+swap code is `#ifdef COD3_MP`); SP is unaffected — see the campaign
+assessment in `tools/jolly/README.md`.
+
 ## Campaign compatibility (MP bots vs campaign NPCs): PARTIAL pipeline, INCOMPATIBLE as BRUTAL validation
 
 Shared (confirmed): archive/container formats and skeleton assets —

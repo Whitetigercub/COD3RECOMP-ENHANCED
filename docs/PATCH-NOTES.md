@@ -1,6 +1,6 @@
 # CoD3 Recomp: patch notes since 0.4.0
 
-**Current source version: 0.6.4.** See the newest entry below.
+**Current source version: 0.6.5.** See the newest entry below.
 
 Historical versioning note: 0.5.0 was the build of October 11, 2026, evening.
 From now on, every rebuild numbers itself one higher: 0.5.1, 0.5.2 and so on.
@@ -16,6 +16,15 @@ and logs; the next build is the first one that says 0.6.
 The numbers between 0.4.0 and 0.5.0 below are given after the fact, grouping
 the work by what it added. Only 0.4.0 and 0.5.0 were real builds with those
 names.
+
+---
+
+## 0.6.5: Make Soldiers More Jolly
+
+### Added
+
+- **Make Soldiers More Jolly:** Optional Santa hats for supported soldiers, featuring original custom 3D geometry, textures and native LOD support.
+  Tooltip: "Increases festive spirit. Does not improve morale." F11 menu (Multiplayer tab in MP builds, Gameplay tab in SP builds), off by default, persisted as `jolly_soldiers` in CoD3Recomp.ini. US private and Wehrmacht helmets at LOD2/3/4 in multiplayer; the original helmet is restored verbatim when turned off, and unsupported soldiers keep their original helmets. No gameplay or animation changes. Conversion pipeline documented in `tools/jolly/README.md`.
 
 ---
 
