@@ -190,9 +190,9 @@ These commands come from the existing upstream build script and README. I haven'
 
 ## AI disclosure, just being clear
 
-**This project was assisted with Codex and playtested by me.** You're free to dislike AI-assisted development, but I'd rather be transparent about my tools than pretend I didn't use them. Also this README is not an apology for the result; it's just the truth.
+**This project was assisted with Codex and playtested by me.** You're free to dislike AI-assisted development, but I'd rather be transparent about my tools than pretend I didn't use them.
 
-I still decide what goes into my fork, and I actually play the damn game.
+I still decide what goes into my fork, and I actually play the game.
 
 Original game assets are not provided. Upstream code and third-party components keep their own attribution and licensing requirements. This README doesn't magically relicense anybody else's work.
 
