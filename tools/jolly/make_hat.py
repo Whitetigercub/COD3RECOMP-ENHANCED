@@ -56,6 +56,7 @@ def tri_count(obj):
 def write_obj(path, objects):
     # Manual OBJ writer (2.79's obj exporter addon is not enabled headless):
     # world-space verts, triangulated faces, one usemtl run per material.
+    bpy.context.scene.update()  # refresh matrix_world (scale/location) first
     with open(path, "w") as f:
         f.write("# Santa hat (original asset, see make_hat.py)\n")
         offset = 0
