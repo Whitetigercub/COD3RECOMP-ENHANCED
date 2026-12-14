@@ -49,8 +49,8 @@ def main():
         # position where the SP console provides it.
         env.update(COD3_BACKGROUND="1", COD3_COOP_HIDDEN="1", COD3_NOPAD="1",
                    COD3_SKIPFILMS="1", COD3_NOFILMS="1", COD3_RENDER_STATS="1",
-                   COD3_PAD="5:start 8:a 34:ly+/3 42:rx+100/1 44:ly+/3",
-                   COD3_COOP_SHOTS="33 41 49 56 70 85")
+                   COD3_PAD="5:start 8:a 68:ly+/3 76:rx+100/1 78:ly+/2",
+                   COD3_COOP_SHOTS="33 45 70 80 90 97")
         if args.checkpoint:
             # Checkpoint resume via the frontend: seeded saves hold a
             # post-intro checkpoint (CONTINUE row enabled, verify-sp7);
@@ -59,14 +59,21 @@ def main():
             # verify-sp1..sp6), then setviewpos puts the player in the
             # room. loadgame_restart at the menu did nothing (sp7).
             env.update(COD3_PAD="5:start 8:a 36:down 38:a 42:a 48:a "
-                                "62:ly+/3 70:rx+100/1 72:ly+/3",
-                       COD3_COOP_SHOTS="40 52 62 72 82 95",
-                       COD3_CMD=("58:setviewpos -904 -4405 -261 270 0;63:where;"
-                                 "71:where;76:where"))
+                                "62:ly+/3 72:ly-/2",
+                       COD3_COOP_SHOTS="62 67 72 77 82 87 92",
+                       COD3_CMD=("60:noclip;"
+                                 "61:setviewpos -904 -4405 -261 270 0;"
+                                 "66:setviewpos -904 -4405 -261 270 0;"
+                                 "71:setviewpos -904 -4405 -261 270 0;"
+                                 "76:setviewpos -904 -3805 -261 180 0;"
+                                 "81:setviewpos -904 -4405 -261 90 0;"
+                                 "86:setviewpos -1204 -4405 -261 0 0;"
+                                 "91:setviewpos -904 -4405 -261 270 0;100:quit"))
         else:
             env.update(COD3_MAP="chambois,14",
-                       COD3_CMD=("24:god;30:setviewpos -904 -4405 -261 270 0;33:where;"
-                                 "41:where;49:where;56:where;100:quit"))
+                       COD3_CMD=("24:god;65:setviewpos -904 -4405 -261 270 0;"
+                                 "75:setviewpos -904 -4405 -261 270 0;"
+                                 "85:setviewpos -904 -4405 -261 90 0;95:where;100:quit"))
     with subprocess.Popen([str(session/"CoD3.exe")], cwd=session, env=env,
                           creationflags=subprocess.DETACHED_PROCESS) as process:
         try:

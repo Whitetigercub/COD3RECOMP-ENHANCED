@@ -8,12 +8,15 @@ import sys
 import tempfile
 
 
+# Low curb instead of full walls (see OFFSET note): full-height walls
+# around the start occlude the opening look-at beat in every build tried
+# (verify-sp1..sp20 title-locked); testing whether sightlines pass over.
 BOXES = (
     ((-400, -400, 0), (400, 400, 32)),
-    ((-400, -400, 32), (-384, 400, 160)),
-    ((384, -400, 32), (400, 400, 160)),
-    ((-384, -400, 32), (384, -384, 160)),
-    ((-384, 384, 32), (384, 400, 160)),
+    ((-400, -400, 32), (-384, 400, 64)),
+    ((384, -400, 32), (400, 400, 64)),
+    ((-384, -400, 32), (384, -384, 64)),
+    ((-384, 384, 32), (384, 400, 64)),
 )
 
 # The room sits on Chambois' original player start (-904,-4405,-261):
@@ -62,7 +65,7 @@ def make_map(source, destination, temporary, tools):
                           [(0, 0, 0, len(vertices)//68, len(indices), 0)],
                           vertices, indices, {0: material}, textures, 0,
                           (OFFSET[0] - 400, OFFSET[1] - 400, OFFSET[2],
-                           OFFSET[0] + 400, OFFSET[1] + 400, OFFSET[2] + 160))
+                           OFFSET[0] + 400, OFFSET[1] + 400, OFFSET[2] + 64))
 
     zones = sorted(int(p.name[2:4]) for p in source.glob("zn??.cod"))
     if not zones:
@@ -86,8 +89,12 @@ def make_map(source, destination, temporary, tools):
         command = [sys.executable, "-B", str(tools/"kapf/merge_zone.py"), str(template),
                    str(destination/zone), f"chambois_zone{number:02d}", str(temporary/"cells.pkl"),
                    str(collision), "1" if first else ""]
-        if not first:
-            command += ["--drop-source-cells", "--drop-assets"]
+        # All zones keep their source cells and collision (renamed, still
+        # loaded by the directory walk): with other zones emptied the
+        # opening actors fall forever and the intro beat never fires
+        # (verify-sp4/sp6/sp17). The room cell/collision is appended in
+        # zn01 alongside the original ones.
+        command.append("--keep-source-cgb")
         if first:
             command.append("--textures")
         subprocess.run(command, check=True)
@@ -96,17 +103,16 @@ def make_map(source, destination, temporary, tools):
     def relocate(name, original):
         if name.lower() != "chambois.scnb":
             return None
-        # Instances disabled only. Actors, heroes, triggers and the player
-        # start keep their original positions: the room is built around the
-        # start (see OFFSET), and the intro beat waits on the original
-        # look-at triggers/actors there (verify-sp1/sp2 stuck on the
-        # title card at 85 s with actors sunk or moved to an origin room).
-        return original.with_instances_disabled()
+        # Level scene untouched (instances included): every build that
+        # disabled level instances or forced BSP cells stayed on the intro
+        # title (verify-sp1..sp21); testing with both left stock.
+        return original
 
     level = destination/"chambois.cod"
     if scene.edit_scenes(source/"chambois.cod", level, relocate) != 1:
         raise ValueError("Expected one Chambois level scene")
-    scene.one_cell(level)
+    # No one_cell: forcing every BSP leaf to cell 1 is present in all
+    # title-locked builds (verify-sp1..sp21); left stock for this variant.
     scene.drop(level, [".bgib"])
 
 

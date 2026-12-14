@@ -157,34 +157,48 @@ offline `tools/brutal_cod3` GLB renders per LOD — not an MP bot.
 ## SP graybox (Chambois) — checkpoint, intro beat blocks play
 
 `build_lab_sp.py` adapts the MP builder to the Chambois single-player
-template with the same native tools: graybox cells/collision in zn01
-(other zones emptied), instances disabled, one BSP cell, room centred on
-the original `info_player_start` (-904,-4405,-261) with floor top at the
-start height. `launch_lab_sp.py` follows the proven SP harness pattern
+template with the same native tools: a low-curb graybox room (floor +
+32-unit curb) appended in zn01 on the original `info_player_start`
+(-904,-4405,-261, floor top at the start height), all zone cells/
+collision retained, zone instances disabled, level scene stock. SP
+`one_cell` forcing is deliberately not used (it blocks the intro beat;
+see status below). `launch_lab_sp.py` follows the proven SP harness pattern
 (`CoD3.exe` + `game.path`, `COD3_MAP=chambois,<second>` issuing `spmap`,
 `COD3_PAD` menu drive, `COD3_COOP_SHOTS` captures, optional `--seed-saves`
 and `--checkpoint` Continue-resume).
 
-Status (2026-12-14, verify-sp1..sp14): the package **loads and renders**
-in the native SP engine (`modules: chambois loaded`, room draws at 60 fps
-in the log) but every fresh-start build stays on the mission title card —
-the Chambois intro beat never completes with the original world replaced
-(sinking actors, actors in the room, room at the original start, `devmap`,
-zn01 cells retained, and `introScreen`/`letterbox_enabled` console
-overrides were all tried; dvar overrides did not clear the card). Stock
-Chambois clears the card ~12 s after `spmap`. Checkpoint *resume* does
-bypass the beat (proven in-engine: seeded profile Continue-load resumed a
-Forest checkpoint into gameplay with no title stick, verify-sp9), but no
-Chambois checkpoint could be captured in bounded attempts: scripted stock
-play (110 s, town combat reached) and a confirmed pause-menu
-`SAVE LAST CHECKPOINT` both left the 6,928-byte save container
-byte-identical on disk. A Chambois checkpoint container created by normal
-interactive play on the user's own profile is the remaining seed source;
-with `--seed-saves <that saves dir> --checkpoint` the launcher already
-drives Continue → setviewpos into the room. The SP character station
-(hero/actor relocation) is therefore **not implemented**: it sits behind
-the same intro blocker, and per V3 scope it is checkpointed here rather
-than forced. MP V1/V2 are unaffected (separate packages/launchers).
+Status (2026-12-14, verify-sp1..sp28): the package **loads and renders** in
+the native SP engine. Fresh-start builds that force BSP cells
+(`scene.one_cell`, as the MP builder does) or disable level-scene
+instances stay on the mission title card forever — the Chambois intro
+beat never completes (actors sunk/in-room, room at the original start,
+`devmap`, all zones retained, low-curb walls, and `introScreen` console
+overrides were all tried against that configuration). The shipped
+builder therefore leaves the BSP and level instances stock and retains
+every zone's cells/collision (room appended in zn01, low curb walls):
+fresh `spmap` starts then clear the title like stock (verify-sp22:
+gameplay, squad town fight) and the player is free after the opening
+beats, with the room's collision appended at the start area. Trade-off:
+without `one_cell` the room's own geometry is not the visible surface at
+the start (original terrain/cells cover that BSP cell), and script
+objectives periodically drag the player back to the squad/town.
+
+Checkpoint path (V3.1): manual pause-menu `SAVE LAST CHECKPOINT` **does**
+persist (confirm dialog defaults to Cancel — press Up for OK first;
+verify-sp14/15/27/28): the 6,928-byte container changes in its
+last-mission fields (7→13) with a fresh mtime, while autosaves alone
+write nothing in scripted background runs. Saves at 30 s and at 140 s
+produced byte-identical containers (same early checkpoint reference), and
+resuming that seed on one-cell builds still title-locked (verify-sp16/
+sp20), while resuming the reference profile's Forest checkpoint reached
+gameplay with no title stick (verify-sp9). A later Chambois checkpoint
+(by normal interactive play past the first autosave trigger, then
+pause → SAVE LAST CHECKPOINT → quit) seeded with `--checkpoint` on a
+one-cell graybox build is the remaining route to a visible, playable SP
+room; it is documented here, not yet demonstrated. The SP character
+station is therefore **not implemented**: it sits behind the same
+beat/visibility trade-off. MP V1/V2 are unaffected (separate
+packages/launchers).
 
 ## Known limitations
 
