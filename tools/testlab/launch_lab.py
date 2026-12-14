@@ -26,6 +26,12 @@ def main():
         if not matches:
             ini += f"\n{key} = {value}\n"
     (session/"CoD3Recomp.ini").write_text(ini, encoding="utf-8")
+    # One deterministic kit for every bot in this session: rifleman base (a
+    # fixed look per side), no frags or smokes (no combat effects around the
+    # station). bot_pose replaces the main weapon per bot anyway.
+    (session/"bot_kits.txt").write_text(
+        "# Test Lab station kit: one rifleman, no grenades. See tools/testlab/README.md.\n"
+        "1 rifleman - 0 0\n", encoding="ascii")
     for directory in ("cache", "saves"):
         (session/directory).mkdir()
     env = {key: value for key, value in os.environ.items() if not key.upper().startswith("COD3_")}
@@ -33,30 +39,40 @@ def main():
     if args.verify:
         # Timeline from the log: the big test waits 20 s before devmap rouen,
         # the map is known at ~23 s and the side-selection menu is up by
-        # ~30 s. Press A repeatedly from then (a scripted press is only spent
-        # once the title reads it); the big test's own A taps are lost while
-        # COD3_PAD holds exist, so the script carries the side pick. Movement
-        # holds start after the expected spawn (~36 s): short legs (2 s at
-        # ~200 u/s in an 800x800 room) forward, back and sideways, `where`
-        # logging each leg. Legs stop at the walls: holding into a wall for
-        # 2 s trips the host's unstick aid, which teleports the player back.
-        # Four bots keep the deathmatch running: with zero bots the view
-        # switched to the fixed letterboxed intermission camera ~26 s after
-        # GO while the player record kept moving (verify-v2..v4 logs); with
-        # bots the first-person view follows the player (verify-v6 shots at
-        # 47 s and 52 s). No right-stick turn is scripted.
+        # ~30 s. Down+A cycles pick ALLIES (row 1) so the player spawns at
+        # the south War pool (the Down+A pick landed Allies in one run and
+        # Axis in another; the station works either way). Bots are added by
+        # console (bot_add); observed assignment puts both on the host's
+        # team at first (identical riflemen), with prematch rebalance after
+        # map_restart able to move one bot to the other side. bot_pose
+        # (bots.cpp, 0.5.206) holds
+        # them still in a row in front of the host without firing; gun
+        # assignment by slot gives the Allies bot the M1 Garand and the Axis
+        # bot the Kar98. Distance/facing steps (each >=11 s apart, shots
+        # >=7 s after the command) give close, medium, distant, front, side
+        # and rear inspection: every bot_pose respawns the bots at their
+        # side pools, and short settles put that respawn smoke/push on
+        # camera (verify-station1/2 black and helmet-only frames). Pose
+        # stays on through map_restart, which re-poses the same station.
         env.update(COD3_BACKGROUND="1", COD3_COOP_HIDDEN="1", COD3_NOPAD="1",
-                   COD3_BIG_TEST="rouen", COD3_BIG_BOTS="4", COD3_BIG_MODE="dm",
-                   COD3_BIG_SECONDS="50", COD3_RENDER_STATS="1",
-                   COD3_PAD=("30:a 32:a 34:a 36:a 38:a 40:a 42:a "
-                             "48:ly+/2 52:ly-/2 56:lx+/2 62:lx-/2"),
-                   COD3_SHOTS="47 52 58 64 70 76",
-                   COD3_CMD=("41:cg_draw2D 0;47:where;52:where;58:where;64:where;"
-                             "70:where;75:where;79:map_restart;87:where"))
+                   COD3_BIG_TEST="rouen", COD3_BIG_BOTS="0", COD3_BIG_MODE="war",
+                   COD3_BIG_SECONDS="135", COD3_RENDER_STATS="1", COD3_BOT_EXTRA_GUN="0",
+                   COD3_PAD=("30:down 32:a 35:down 37:a 40:down 42:a 45:down 47:a "
+                             "124:ly+/2"),
+                   COD3_SHOTS="58 70 82 94 106 118 148",
+                   COD3_CMD=("36:bot_add 1;44:bot_add 2;48:cg_drawgun 0;49:cg_draw2D 0;"
+                             "50:bot_pose m1garand,kar98 150 0;58:where;"
+                             "62:bot_pose m1garand,kar98 150 90;70:where;"
+                             "74:bot_pose m1garand,kar98 150 -90;82:where;"
+                             "86:bot_pose m1garand,kar98 150 180;94:where;"
+                             "98:bot_pose m1garand,kar98 100 90;106:where;"
+                             "110:bot_pose m1garand,kar98 250 0;118:where;"
+                             "122:bot_pose m1garand,kar98 150 0;127:where;"
+                             "130:map_restart;148:where"))
     command = [str(session/"CoD3MP.exe"), "--game", str(game)]
     with subprocess.Popen(command, cwd=session, env=env, creationflags=subprocess.DETACHED_PROCESS) as process:
         try:
-            process.wait(timeout=140 if args.verify else None)
+            process.wait(timeout=200 if args.verify else None)
         except (subprocess.TimeoutExpired, KeyboardInterrupt):
             process.terminate()
             process.wait()

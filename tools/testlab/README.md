@@ -69,6 +69,91 @@ viewmodel; shadow evidence: face-dependent wall/floor shading, the sun
 highlight on a bot's helmet in verify-v6's spawn shot, and the soldier
 shadow on the wall behind the side-selection menu.
 
+## V2 character station
+
+The War spawn pools are now separate: `spawn_war_allies` at `(0,-260,36)`
+facing north, `spawn_war_axis` at `(0,220,36)` facing south (270°); every
+other pool keeps the V1 point. The station character(s) are native MP bots
+held by the existing pose system (`bot_pose`, bots.cpp 0.5.206): still, not
+firing, native idle animation, placed in a row in front of the host at a
+fixed distance and facing. `launch_lab.py` writes a one-line `bot_kits.txt`
+(rifleman, 0 frags/smokes) into each session so every station bot has the
+same class look and throws no grenades.
+
+Developer controls (interactive console with `~`, or scripted with
+`COD3_CMD`; no new UI):
+
+- `bot_add <n>` — add bots (assignment observed: both station bots join the
+  host's team first, identical riflemen; prematch rebalance after
+  `map_restart` can move one to the other side).
+- `bot_pose <guns comma-separated> <distance 40..600> <facing>` — hold the
+  bots still in front of you, each given the next gun in the list and
+  respawned with it (e.g. `bot_pose m1garand,kar98 150 0`). Distance gives
+  close/medium/distant inspection (native LOD selection by distance);
+  facing turns the character relative to you (the pose-test steps use
+  90 = right side, 0 = front, −90 = left side; our captures show rear,
+  side-profile and front views across the step sequence).
+- `bot_pose off` — release the bots. `bot_pose_test [distance]` — the
+  built-in two-bot gun/facing screenshot sequence.
+- `cg_drawgun 0`, `cg_draw2D 0` — hide viewmodel/HUD for clean captures.
+  `where` — log player position. `god`, `noclip`, `notarget` — devmap
+  cheats. `map_restart` — reset (pose state persists, so the station is
+  re-posed after the reload).
+- Identification: the log prints per-bot loadout (slot, side, kit), pose
+  weapon assignment (`bots: pose: slot N given <gun> … to hold weapon W`)
+  and bot record dumps (position, health, state) at each screenshot;
+  `world_models.txt` in the session records gun fits.
+
+`--verify` now drives this station in War mode: Down+A side pick, two
+`bot_add` bots, then `bot_pose` steps at distances 150/100/250 and facings
+0/90/−90/180 with screenshots ≥7 s after each command (every `bot_pose`
+respawns the bots at their side pools, so short settles put respawn
+smoke/push on camera), a walk leg, and `map_restart` with pose still on.
+
+2026-12-14 station evidence (verify-station4): player Allies at the south
+pool, stationary at `(30,-260)` during inspection, two rifleman bots held
+at exact pose distances (record dumps constant, velocity 0), screenshots
+showing rear, side-profile (close) and front views of the pair with native
+materials/lighting; walk leg at ~213 u/s after pose steps; health 100
+through the restart prematch GO. verify-station3 (player Axis from the
+north pool) shows the German pair from the other side.
+
+## Campaign compatibility (MP bots vs campaign NPCs): PARTIAL pipeline, INCOMPATIBLE as BRUTAL validation
+
+Shared (confirmed): archive/container formats and skeleton assets —
+`mp/global.cod` and `sp/global.cod` both carry `soldier.xeskel`,
+`soldier_ng.xeskel`, `viewmodel_hands.xeskel`; the same kapf readers parse
+MP and SP archives, SP bodies use the same skinned triangle-list layout
+(60-byte declaration, palette skinning; `tools/brutal_cod3`), and both
+binaries render through the same host Xenos→HLSL/D3D11 backend built from
+the same `CoD3Host` sources, including color/depth/shadow passes. MP bot
+rigs log 92/96 bones; the SP Panzergrenadier body rig is 92 bones.
+Pose-filling and LOD-by-distance mechanisms exist on both sides (native
+LOD2–4, with a live LOD4→LOD3 switch, observed in the SP Phase 3A work).
+
+Divergent: separate guest binaries (SP `CoD3.exe` vs MP `CoD3MP.exe`, with
+mapped-but-distinct functions); different asset sets and binding paths —
+MP bots are session clients bound to side/class soldier assets from the MP
+archives via the kit callback, animated by the MP client path, while
+campaign characters are per-character bodies/skeletons/materials in SP
+level character archives (`Chambois_characters`: `c_dixon`, `c_pnzgren`,
+…, each with its own `skeleton_c_*`) bound as script-driven actors with
+body/head/gear slots. Campaign *guns* cross over only through explicit
+world-fit transforms (`world_models.txt`); no equivalent character fit
+exists.
+
+Consequence: the MP station **cannot reliably validate the BRUTAL COD3
+campaign prototype** (SP corpse body/head replacement in solo Chambois,
+gated on native death, stock color draws and SP draw-resource binding —
+none of which an MP bot exercises). It validates the shared host renderer,
+MP LOD/lighting/shadow behavior and gun fit only. Unverified: anim
+retargeting between the SP/Mp rigs beyond bone counts, exact per-binary
+LOD thresholds, and staging SP bodies into MP archives (not attempted;
+treat as out of scope). Simplest campaign-native display: use the existing
+SP Phase 2F/3A private Chambois harness as the campaign station (it already
+renders stock/damaged SP bodies at LOD2–4 in-engine), complemented by the
+offline `tools/brutal_cod3` GLB renders per LOD — not an MP bot.
+
 ## Known limitations
 
 - **Lone-player deathmatch:** with zero bots the view switches to the fixed
@@ -79,13 +164,20 @@ shadow on the wall behind the side-selection menu.
 - **Unstick aid:** holding into a wall for over 2 s trips the host's
   existing unstick aid, which teleports the player back a few seconds.
   Brief wall contact (the collision stop itself) is fine.
-- **Single spawn point:** every spawn is the same point/angles, so bots
-  stack there and can push the player slightly at match start.
+- **Single spawn point (non-War pools):** those pools still share the V1
+  point, so bots can stack/push briefly at match start; War pools are
+  separate (above) and posed bots are placed by `bot_pose` regardless.
+  Side pick by scripted Down+A landed Allies in one run and Axis in
+  another — the station works from either pool.
 - **Open top:** there is no ceiling; the sky is visible over the
   128-unit-high walls.
-- **Scripted-run artifacts:** late verify screenshots can go black while
-  bots fight with smoke in the tiny room (verify-v6; host record stayed
-  alive at health 100). Movement/collision evidence is in the `where` log.
+- **Scripted-run artifacts:** some verify screenshots are pure-black
+  frames (identical 10,648-byte files across runs) or smoke/helmet-at-feet
+  frames coinciding with bot respawn batches from `bot_pose` commands and
+  prematch/post-restart fades, while the host record stays alive at health
+  100 and neighboring captures are clean (verify-v6, verify-station1–4
+  logs). Long settles between pose commands avoid most of them; movement/
+  collision evidence is in the `where`/bot-record logs regardless.
 - The generated game directory is private by construction (hardlinks to
   your own disc dump plus generated zones). Only these scripts are
   committed; keep generated archives, sessions and screenshots out of git.

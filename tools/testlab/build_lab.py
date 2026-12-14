@@ -84,7 +84,18 @@ def make_map(source, destination, temporary, tools):
         edited = original.with_instances_disabled()
         for entity in edited.entities:
             kind = edited.entity_info(entity)["class"]
-            if kind.startswith("spawn_") or kind == "info_player_start":
+            # V2: the War pools are separate so the player and the station
+            # character have their own predictable spawns (Allies south,
+            # Axis north facing back at the player). Every other pool
+            # (deathmatch, team deathmatch, CTF, domination, HQ, single)
+            # keeps the V1 point.
+            if kind == "spawn_war_allies":
+                struct.pack_into(">3f", edited.data, entity+8, 0, -260, 36)
+                struct.pack_into(">3f", edited.data, entity+0x50, 0, 90, 0)
+            elif kind == "spawn_war_axis":
+                struct.pack_into(">3f", edited.data, entity+8, 0, 220, 36)
+                struct.pack_into(">3f", edited.data, entity+0x50, 0, 270, 0)
+            elif kind.startswith("spawn_") or kind == "info_player_start":
                 struct.pack_into(">3f", edited.data, entity+8, 0, -180, 36)
                 struct.pack_into(">3f", edited.data, entity+0x50, 0, 90, 0)
             elif kind in {"script_model", "script_origin"}:
