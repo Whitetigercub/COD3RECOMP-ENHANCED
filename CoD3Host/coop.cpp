@@ -16,6 +16,7 @@
 #ifndef COD3_MP
 
 #include "coop.h"
+#include "jolly_soldiers.h"   // Make Soldiers More Jolly (campaign hats)
 #include "overlay.h"
 #include "input.h"
 #include "settings.h"
@@ -620,6 +621,7 @@ PPC_FUNC(sub_82535E80)
     Blood::Update(ctx, base);
     EnemyWounds::Update(ctx, base);
     SprintPoll(base);
+    JollyFrame(base);   // Make Soldiers More Jolly: campaign Santa hats
     Shots();
     LobbyFrame(ctx, base);
     SwapFrame();

@@ -68,7 +68,11 @@ def load_body(archive_path, block, mesh_prefix):
     arch = kapf.Archive(archive_path)
     pack = apkf.read(arch.block(block))
     meshes = [f for f in pack.files if pack.types[f["type"]]["name"] == "MESH" and f["name"].startswith(mesh_prefix)]
-    assert len(meshes) == 1, f"{mesh_prefix}: {len(meshes)} MESH matches in block {block}"
+    assert meshes, f"{mesh_prefix}: no MESH matches in block {block}"
+    if len(meshes) > 1:
+        # SP char.cod registers some helmets twice (identical entries; verified
+        # in sp_helmets probe: same verts/box/bones). Use the first.
+        print(f"note: {len(meshes)} MESH matches for {mesh_prefix} in block {block}; using the first")
     mesh = meshes[0]
     skel_at = native.target(pack, mesh["at"] + 16)
     skels = [f for f in pack.files if pack.types[f["type"]]["name"] == "SKEL" and f["at"] == skel_at]

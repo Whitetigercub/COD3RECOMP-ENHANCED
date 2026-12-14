@@ -69,6 +69,7 @@ set(COD3_HOST_SOURCES
     "blood_render.cpp"
     "enemy_wounds.cpp"
     "blood_native.cpp"
+    "jolly_soldiers.cpp"   # Make Soldiers More Jolly: custom Santa hats (MP + campaign)
     "settings.cpp"
     "overlay.cpp"
     "../thirdparty/imgui/imgui.cpp"
