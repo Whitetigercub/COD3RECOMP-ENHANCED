@@ -154,6 +154,38 @@ SP Phase 2F/3A private Chambois harness as the campaign station (it already
 renders stock/damaged SP bodies at LOD2–4 in-engine), complemented by the
 offline `tools/brutal_cod3` GLB renders per LOD — not an MP bot.
 
+## SP graybox (Chambois) — checkpoint, intro beat blocks play
+
+`build_lab_sp.py` adapts the MP builder to the Chambois single-player
+template with the same native tools: graybox cells/collision in zn01
+(other zones emptied), instances disabled, one BSP cell, room centred on
+the original `info_player_start` (-904,-4405,-261) with floor top at the
+start height. `launch_lab_sp.py` follows the proven SP harness pattern
+(`CoD3.exe` + `game.path`, `COD3_MAP=chambois,<second>` issuing `spmap`,
+`COD3_PAD` menu drive, `COD3_COOP_SHOTS` captures, optional `--seed-saves`
+and `--checkpoint` Continue-resume).
+
+Status (2026-12-14, verify-sp1..sp14): the package **loads and renders**
+in the native SP engine (`modules: chambois loaded`, room draws at 60 fps
+in the log) but every fresh-start build stays on the mission title card —
+the Chambois intro beat never completes with the original world replaced
+(sinking actors, actors in the room, room at the original start, `devmap`,
+zn01 cells retained, and `introScreen`/`letterbox_enabled` console
+overrides were all tried; dvar overrides did not clear the card). Stock
+Chambois clears the card ~12 s after `spmap`. Checkpoint *resume* does
+bypass the beat (proven in-engine: seeded profile Continue-load resumed a
+Forest checkpoint into gameplay with no title stick, verify-sp9), but no
+Chambois checkpoint could be captured in bounded attempts: scripted stock
+play (110 s, town combat reached) and a confirmed pause-menu
+`SAVE LAST CHECKPOINT` both left the 6,928-byte save container
+byte-identical on disk. A Chambois checkpoint container created by normal
+interactive play on the user's own profile is the remaining seed source;
+with `--seed-saves <that saves dir> --checkpoint` the launcher already
+drives Continue → setviewpos into the room. The SP character station
+(hero/actor relocation) is therefore **not implemented**: it sits behind
+the same intro blocker, and per V3 scope it is checkpointed here rather
+than forced. MP V1/V2 are unaffected (separate packages/launchers).
+
 ## Known limitations
 
 - **Lone-player deathmatch:** with zero bots the view switches to the fixed
