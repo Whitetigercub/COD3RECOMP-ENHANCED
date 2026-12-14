@@ -1,6 +1,6 @@
 # CoD3 Recomp: patch notes since 0.4.0
 
-**Current source version: 0.6.5.** See the newest entry below.
+**Current source version: 0.6.4.** See the newest entry below.
 
 Historical versioning note: 0.5.0 was the build of October 11, 2026, evening.
 From now on, every rebuild numbers itself one higher: 0.5.1, 0.5.2 and so on.
@@ -19,7 +19,7 @@ names.
 
 ---
 
-## 0.6.5: Make Soldiers More Jolly
+## Unreleased
 
 ### Added
 
