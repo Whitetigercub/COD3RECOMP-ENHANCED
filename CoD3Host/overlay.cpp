@@ -912,6 +912,11 @@ namespace
                     ImGui::InputText("Public game name", g_edit.serverName, sizeof(g_edit.serverName));
                     ImGui::SameLine();
                     ImGui::TextDisabled("(empty: your name's game)");
+#ifdef COD3_MP
+                    ImGui::Checkbox("Make Soldiers More Jolly", &g_edit.jollySoldiers);
+                    if (ImGui::IsItemHovered())
+                        ImGui::SetTooltip("Increases festive spirit. Does not improve morale.");
+#endif
                     ImGui::Separator();
                     ImGui::TextUnformatted("Network");
                     const Net::Summary net = Net::Status();

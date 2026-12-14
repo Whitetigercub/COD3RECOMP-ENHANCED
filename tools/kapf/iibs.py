@@ -102,9 +102,9 @@ def tree(names):
     return out
 
 
-def write(cats, bits=11):
+def write(cats, bits=11, *, sort_names=True):
     """The index for {category: [names]} (the 13 categories in order; names
-    are sorted here by bytes, as the game's are)."""
+    are sorted by bytes by default. Keep existing list IDs with sort_names=False)."""
     out = bytearray(MAGIC + struct.pack(">I", len(CATEGORIES)) + bytes(8))  # 0x0C, 0x10 filled below
     pointers = {0x0C: 0x14}  # pointer word -> target
     out += bytes(32 * len(CATEGORIES))
@@ -112,7 +112,9 @@ def write(cats, bits=11):
         at = 0x14 + 32 * k
         struct.pack_into(">I", out, at, k)
         out[at + 4:at + 16] = cat.encode().ljust(12, b"\0")
-        names = sorted(cats.get(cat, []), key=lambda n: n.encode("latin-1"))
+        names = list(cats.get(cat, []))
+        if sort_names:
+            names.sort(key=lambda name: name.encode("latin-1"))
         if not names:
             continue
         slots = tree(names)
