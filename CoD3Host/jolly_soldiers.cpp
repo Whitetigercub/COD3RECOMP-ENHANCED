@@ -29,7 +29,14 @@
 #include "jolly_hat_wmlod2_data.h"
 #include "jolly_hat_wmlod3_data.h"
 #include "jolly_hat_wmlod4_data.h"
+#ifndef COD3_MP
 #include "jolly_hat_spuslod2_data.h"
+#include "jolly_hat_spuslod3_data.h"
+#include "jolly_hat_spuslod4_data.h"
+#include "jolly_hat_spwmlod2_data.h"
+#include "jolly_hat_spwmlod3_data.h"
+#include "jolly_hat_spwmlod4_data.h"
+#endif
 
 namespace {
 std::mutex g_jollyLock;
@@ -103,6 +110,7 @@ struct JollySet {
     uint32_t vertices, indexCount;
     const float* boxLo;
     const float* boxHi;
+    int atlasSlot = 5;
     uint32_t vbuf = 0, ibuf = 0;
     bool built = false, tried = false;
 };
@@ -113,7 +121,14 @@ JollySet g_jollySets[] = {
     { "WM Lod2", kJollyHatWmLod2Words, kJollyHatWmLod2Indices, kJollyHatWmLod2Vertices, kJollyHatWmLod2IndexCount, kJollyHatWmLod2BoxLo, kJollyHatWmLod2BoxHi },
     { "WM Lod3", kJollyHatWmLod3Words, kJollyHatWmLod3Indices, kJollyHatWmLod3Vertices, kJollyHatWmLod3IndexCount, kJollyHatWmLod3BoxLo, kJollyHatWmLod3BoxHi },
     { "WM Lod4", kJollyHatWmLod4Words, kJollyHatWmLod4Indices, kJollyHatWmLod4Vertices, kJollyHatWmLod4IndexCount, kJollyHatWmLod4BoxLo, kJollyHatWmLod4BoxHi },
+#ifndef COD3_MP
     { "SP US Lod2", kJollyHatSpUsLod2Words, kJollyHatSpUsLod2Indices, kJollyHatSpUsLod2Vertices, kJollyHatSpUsLod2IndexCount, kJollyHatSpUsLod2BoxLo, kJollyHatSpUsLod2BoxHi },
+    { "SP US Lod3", kJollyHatSpUsLod3Words, kJollyHatSpUsLod3Indices, kJollyHatSpUsLod3Vertices, kJollyHatSpUsLod3IndexCount, kJollyHatSpUsLod3BoxLo, kJollyHatSpUsLod3BoxHi, 3 },
+    { "SP US Lod4", kJollyHatSpUsLod4Words, kJollyHatSpUsLod4Indices, kJollyHatSpUsLod4Vertices, kJollyHatSpUsLod4IndexCount, kJollyHatSpUsLod4BoxLo, kJollyHatSpUsLod4BoxHi, 3 },
+    { "SP WM Lod2", kJollyHatSpWmLod2Words, kJollyHatSpWmLod2Indices, kJollyHatSpWmLod2Vertices, kJollyHatSpWmLod2IndexCount, kJollyHatSpWmLod2BoxLo, kJollyHatSpWmLod2BoxHi },
+    { "SP WM Lod3", kJollyHatSpWmLod3Words, kJollyHatSpWmLod3Indices, kJollyHatSpWmLod3Vertices, kJollyHatSpWmLod3IndexCount, kJollyHatSpWmLod3BoxLo, kJollyHatSpWmLod3BoxHi, 3 },
+    { "SP WM Lod4", kJollyHatSpWmLod4Words, kJollyHatSpWmLod4Indices, kJollyHatSpWmLod4Vertices, kJollyHatSpWmLod4IndexCount, kJollyHatSpWmLod4BoxLo, kJollyHatSpWmLod4BoxHi, 3 },
+#endif
 };
 // Supported set for a "<part>.<model>" mesh name, or -1 (unsupported
 // models keep their original helmets). Faction from the part (model
@@ -201,9 +216,10 @@ bool JollyBuildSet(uint8_t* base, JollySet& set)
 #else
     const uint32_t textureKey = Guest::GpuOffset(set.vbuf);
 #endif
-    Render::SetMeshTexture(textureKey, atlas.c_str(), 5);
+    Render::SetMeshTexture(textureKey, atlas.c_str(), set.atlasSlot);
     Render::SetMeshSlotTexture(textureKey, 4, atlas.c_str());
-    for (int slot : { 0, 1, 2, 3, 6 }) Render::SetMeshSlotTexture(textureKey, slot, grey.c_str());
+    for (int slot : { 0, 1, 2, 3, 6 })
+        if (slot != set.atlasSlot) Render::SetMeshSlotTexture(textureKey, slot, grey.c_str());
     Render::MemoryFreed(set.vbuf, vbytes);
     Render::MemoryFreed(set.ibuf, ibytes);
     set.built = true;
@@ -479,8 +495,15 @@ PPC_FUNC(sub_8242F0C0)
             const uint32_t at = Guest::Read32(base, found + 4 * i);
             const std::string lower = JollyLowerCopy(mesh);
             if (lower.find("helm") == std::string::npos) continue;
-            const bool usLod2 = lower.find("uspriv") != std::string::npos && lower.find("lod2") != std::string::npos;
-            JollyRegisterMeshSet(mesh, at, usLod2 ? 6 : -1);   // SP US Lod2 only (prototype)
+            const auto part = lower.substr(0, lower.find('.'));
+            int set = -1;
+            for (int lod = 2; lod <= 4; ++lod)
+            {
+                const auto suffix = "_lod" + std::to_string(lod);
+                if (part == "c_uspriv_ng_helm1" + suffix) set = 6 + (lod - 2);
+                if (part == "c_pnzgren_ng_helm1" + suffix) set = 9 + (lod - 2);
+            }
+            JollyRegisterMeshSet(mesh, at, set);
         }
     }
 }
