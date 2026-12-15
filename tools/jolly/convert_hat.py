@@ -142,6 +142,8 @@ def main():
     ap.add_argument("--centre-x", type=float, default=0.0)
     ap.add_argument("--centre-y", type=float, default=-1.96)
     ap.add_argument("--auto-fit", action="store_true")
+    ap.add_argument("--rear-clearance", type=float, default=0.0, metavar="UNITS",
+                    help="extend the rear half in bind space, tapering to zero at the centre")
     ap.add_argument("--no-embed-textures", action="store_true",
                     help="omit the atlas/grey PNG arrays (shared from the US LOD2 header in the host)")
     ap.add_argument("--name", default="Us1Lod2")
@@ -173,6 +175,9 @@ def main():
     det = np.linalg.det(basis)
     centre = np.array([args.centre_x, args.centre_y, args.z0])
     verts = (basis @ (verts_b * args.scale).T).T + centre
+    if args.rear_clearance:
+        rear = np.maximum(0.0, -(verts_b[:, 0] / np.max(np.abs(verts_b[:, 0]))))
+        verts -= (args.rear_clearance * rear)[:, None] * fwd
     print(f"basis det {det:+.0f}; bind box min {verts.min(axis=0).round(2)} max {verts.max(axis=0).round(2)}")
     faces = []
     for a, b, c, mat in faces_b:
