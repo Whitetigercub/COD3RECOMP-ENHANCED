@@ -161,8 +161,18 @@ bool JollyBuildSet(uint8_t* base, JollySet& set)
     if (set.tried) return false;
     set.tried = true;
     const uint32_t vbytes = set.vertices * 60, ibytes = set.indexCount * 2;
+#ifdef COD3_MP
     set.vbuf = Guest::AllocateExtended((vbytes + 0xFFFFu) & ~0xFFFFu);
     set.ibuf = Guest::AllocateExtended((ibytes + 0xFFFFu) & ~0xFFFFu);
+#else
+    // SP mesh submission keeps only the low 29 address bits. Extended
+    // CPU 48000000 therefore fetched 08000000 instead of GPU 20000000.
+    // Keep both streams in one title physical allocation, like stock SP
+    // geometry. The texture lookup uses the same physical offset.
+    const uint32_t indexOffset = (vbytes + 255u) & ~255u;
+    set.vbuf = Guest::AllocatePhysical(indexOffset + ibytes);
+    set.ibuf = set.vbuf ? set.vbuf + indexOffset : 0;
+#endif
     if (!set.vbuf || !set.ibuf)
     {
         printf("jolly: no guest memory for the Santa hat buffers (%s)\n", set.label);
@@ -186,9 +196,14 @@ bool JollyBuildSet(uint8_t* base, JollySet& set)
     // atlas must land on the diffuse, not the lowest slot. Put it on
     // slot 5 (the renderer's colour-map slot) and slot 4 as well, and
     // neutral grey on the remaining slots so no stock map tints it.
-    Render::SetMeshTexture(set.vbuf, atlas.c_str(), 5);
-    Render::SetMeshSlotTexture(set.vbuf, 4, atlas.c_str());
-    for (int slot : { 0, 1, 2, 3, 6 }) Render::SetMeshSlotTexture(set.vbuf, slot, grey.c_str());
+#ifdef COD3_MP
+    const uint32_t textureKey = set.vbuf;
+#else
+    const uint32_t textureKey = Guest::GpuOffset(set.vbuf);
+#endif
+    Render::SetMeshTexture(textureKey, atlas.c_str(), 5);
+    Render::SetMeshSlotTexture(textureKey, 4, atlas.c_str());
+    for (int slot : { 0, 1, 2, 3, 6 }) Render::SetMeshSlotTexture(textureKey, slot, grey.c_str());
     Render::MemoryFreed(set.vbuf, vbytes);
     Render::MemoryFreed(set.ibuf, ibytes);
     set.built = true;

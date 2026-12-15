@@ -1,5 +1,35 @@
 # Jolly Soldiers V1.1 (campaign) — handoff for Sol
 
+## First campaign render captured — visual approval pending
+
+Chambois, stock SP assets, US private helmet LOD2 only. The original
+handoff below records the earlier failure. The enumerated descriptors
+do reach the draw. A temporary fetch trace recorded both 37,860-byte
+stock streams, then the 27,660-byte replacement at GPU key 08000000.
+Extended CPU address 48000000 had registered as 20000000. Changing
+only the texture lookup would leave the draw reading the wrong memory.
+
+SP now uses one physical allocation for the original converted Blender
+payload and keys the texture overrides by its GPU offset. MP keeps its
+existing extended buffers. No actor patch or renderer hook is needed.
+In the close capture the vertex and index addresses were BDF70000
+and BDF76D00. The renderer created the 512 x 512 atlas for 1DF70000.
+The six-texture campaign pass in verify-spjolly20-physical used stage 0
+slots 3, 2, 1, 4, 6, 5 and confirmed insertion at slot 5. Slot 4 also
+received the atlas. The first two logged draws in the close run had
+no textures. Only the screenshots establish visible color.
+
+Private session verify-spjolly22-show captured the stock helmet at
+230226 and the hat at 230227 and 230228. Normal movement brought the
+camera close. The requested teleport had left the player at spawn.
+The crown is red, but hair appears to intersect its rear and the trim
+is dark. White fur fidelity needs review. The timed debug flip restored
+both stock descriptors. The actual F11 interaction, persistence, mission
+changes, shadow and tracking checks remain pending. Keep the feature
+off by default and wait for approval before expanding coverage.
+
+## Historical prototype notes
+
 Checkpoint: `05068f4` on `feature/jolly-soldiers-sp` (from main `b8a0cc4`).
 MP V1 is merged and unaffected in behaviour (engine moved verbatim; both
 targets build). **The SP prototype is not visually confirmed.** Read this
