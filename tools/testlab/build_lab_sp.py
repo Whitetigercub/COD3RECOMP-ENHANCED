@@ -8,30 +8,25 @@ import sys
 import tempfile
 
 
-# Low curb instead of full walls (see OFFSET note): full-height walls
-# around the start occlude the opening look-at beat in every build tried
-# (verify-sp1..sp20 title-locked); testing whether sightlines pass over.
-BOXES = (
-    ((-400, -400, 0), (400, 400, 32)),
-    ((-400, -400, 32), (-384, 400, 64)),
-    ((384, -400, 32), (400, 400, 64)),
-    ((-384, -400, 32), (384, -384, 64)),
-    ((-384, 384, 32), (384, 400, 64)),
-)
-
-# The room sits on Chambois' original player start (-904,-4405,-261):
-# sinking/relocating the opening actors left the mission intro waiting on
-# its look-at beat forever (verify-sp1/sp2 title card at 85 s), while stock
-# clears the title ~12 s after spmap. Floor top lands at the start z.
-OFFSET = (-904, -4405, -293)
-BOXES = tuple(
-    (tuple(lo[i] + OFFSET[i] for i in range(3)), tuple(hi[i] + OFFSET[i] for i in range(3)))
-    for lo, hi in BOXES)
+# V3.1 retains low curbs at the campaign start. V4 sits above terrain
+# inside zn01, below the BSP sky boundary (704). Both use the stock BSP.
+def room(v4):
+    offset = (-440, -4190, 448) if v4 else (-904, -4405, -293)
+    top = 192 if v4 else 64
+    boxes = (
+        ((-400, -400, 0), (400, 400, 32)),
+        ((-400, -400, 32), (-384, 400, top)),
+        ((384, -400, 32), (400, 400, top)),
+        ((-384, -400, 32), (384, -384, top)),
+        ((-384, 384, 32), (384, 400, top)),
+    )
+    return tuple(tuple(tuple(a+b for a, b in zip(point, offset)) for point in box)
+                 for box in boxes)
 
 
-def geometry():
+def geometry(boxes):
     vertices, indices = bytearray(), []
-    for lower, upper in BOXES:
+    for lower, upper in boxes:
         for axis in range(3):
             u, v = (axis + 1) % 3, (axis + 2) % 3
             for sign in (-1, 1):
@@ -48,24 +43,25 @@ def geometry():
     return vertices, indices
 
 
-def make_map(source, destination, temporary, tools):
+def make_map(source, destination, temporary, tools, v4):
     import apkf
     import cgb
     import cod2cells
     import kapf
     import scene
 
-    vertices, indices = geometry()
+    boxes = room(v4)
+    cell = "9" if v4 else "1"
+    vertices, indices = geometry(boxes)
     colors = {"labgray": (145, 145, 145), "labnormal": (128, 128, 255),
               "labspec": (24, 24, 24), "c2white": (230, 230, 230)}
     textures = {name: cod2cells.plain_texture(value) for name, value in colors.items()}
-    os.environ.update(C2_ONE_CELL="1", C2_TEST="C")
+    os.environ.update(C2_ONE_CELL=cell, C2_TEST="C")
     material = dict(shader="e_blend", overlay=False, tex="labgray", normal="labnormal", specular="labspec")
     cod2cells.write_cells(temporary, "chambois", [("labgray", 0, 1)],
                           [(0, 0, 0, len(vertices)//68, len(indices), 0)],
                           vertices, indices, {0: material}, textures, 0,
-                          (OFFSET[0] - 400, OFFSET[1] - 400, OFFSET[2],
-                           OFFSET[0] + 400, OFFSET[1] + 400, OFFSET[2] + 64))
+                          (*boxes[0][0], *boxes[0][1][:2], boxes[-1][1][2]))
 
     zones = sorted(int(p.name[2:4]) for p in source.glob("zn??.cod"))
     if not zones:
@@ -83,12 +79,12 @@ def make_map(source, destination, temporary, tools):
         [original] = collisions
         bounds = cgb.Cgb(original)
         first = number == zones[0]
-        boxes = [(1, 0x500000, lo, hi) for lo, hi in BOXES] if first else []
+        solids = [(1, 0x500000, lo, hi) for lo, hi in boxes] if first else []
         collision = temporary / (zone + ".cgb")
-        collision.write_bytes(cgb.build(original[:0xD0], bounds.min, bounds.max, boxes, []))
+        collision.write_bytes(cgb.build(original[:0xD0], bounds.min, bounds.max, solids, []))
         command = [sys.executable, "-B", str(tools/"kapf/merge_zone.py"), str(template),
                    str(destination/zone), f"chambois_zone{number:02d}", str(temporary/"cells.pkl"),
-                   str(collision), "1" if first else ""]
+                   str(collision), cell if first else ""]
         # All zones keep their source cells and collision (renamed, still
         # loaded by the directory walk): with other zones emptied the
         # opening actors fall forever and the intro beat never fires
@@ -103,9 +99,18 @@ def make_map(source, destination, temporary, tools):
     def relocate(name, original):
         if name.lower() != "chambois.scnb":
             return None
-        # Level scene untouched (instances included): every build that
-        # disabled level instances or forced BSP cells stayed on the intro
-        # title (verify-sp1..sp21); testing with both left stock.
+        if v4:
+            # Chambois moves the player to a second marker during startup.
+            # Require both unique stock coordinates before editing either.
+            entities = [original.entity_info(e) for e in original.entities]
+            markers = []
+            for kind, xy in (("info_player_start", (-904, -4405)), ("script_origin", (-903, -4444))):
+                [marker] = [e for e in entities if e["class"] == kind and e["origin"][:2] == xy]
+                markers.append(marker["offset"])
+            lo, hi = boxes[0]
+            for at in markers:
+                struct.pack_into(">3f", original.data, at + 8,
+                                 (lo[0]+hi[0])/2, (lo[1]+hi[1])/2, hi[2]+4)
         return original
 
     level = destination/"chambois.cod"
@@ -121,6 +126,7 @@ def main():
     parser.add_argument("--tools", type=Path, required=True, help="repository tools directory")
     parser.add_argument("--game", type=Path, required=True, help="locally owned extracted game")
     parser.add_argument("--output", type=Path, required=True, help="new private game directory")
+    parser.add_argument("--v4", action="store_true", help="elevated playable room in native cell 9")
     args = parser.parse_args()
     tools, game, output = (p.resolve() for p in (args.tools, args.game, args.output))
     if output.is_relative_to(game) or game.is_relative_to(output):
@@ -132,13 +138,17 @@ def main():
     replaced.update(Path("sp/chambois") / p.name for p in level_dir.glob("zn??.cod"))
     for source in game.rglob("*"):
         relative = source.relative_to(game)
+        if relative.match("enhanced-test-lab-sp-*.txt"):
+            continue
         if source.is_file() and relative not in replaced:
             target = output / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             os.link(source, target)
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
-        make_map(game/"sp/chambois", output/"sp/chambois", Path(temp), tools)
-    (output/"enhanced-test-lab-sp-v1.txt").write_text("Private Chambois graybox, SP V1\n", encoding="ascii")
+        make_map(game/"sp/chambois", output/"sp/chambois", Path(temp), tools, args.v4)
+    version = 4 if args.v4 else 1
+    (output/f"enhanced-test-lab-sp-v{version}.txt").write_text(
+        f"Private Chambois graybox, SP V{version}\n", encoding="ascii")
     print(f"Native Test Lab staged at {output}")
 
 

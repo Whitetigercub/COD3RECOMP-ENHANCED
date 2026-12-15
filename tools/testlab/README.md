@@ -154,7 +154,57 @@ SP Phase 2F/3A private Chambois harness as the campaign station (it already
 renders stock/damaged SP bodies at LOD2–4 in-engine), complemented by the
 offline `tools/brutal_cod3` GLB renders per LOD — not an MP bot.
 
-## SP graybox (Chambois) — checkpoint, intro beat blocks play
+## V4 playable singleplayer room
+
+Run from the repository root on Windows. The stock game and fresh output
+must share a volume. Never edit generated files in place because unchanged
+files are hardlinked to the source.
+
+```bat
+python -B tools\testlab\build_lab_sp.py --tools tools --game <stock> --output <private-game> --v4
+python -B tools\testlab\launch_lab_sp.py --exe <runtime>\CoD3.exe --game <private-game> --session <new-session>
+```
+
+Wait through the normal Chambois title, then walk and look normally.
+The V4 launcher queues god at 24 seconds. Quit and use a new session
+directory to reset. V4 rejects checkpoint seeds and uses private saves and
+cache. Append `--verify --seconds 130` for the background walk test.
+Check screenshots and the p40 player positions and introScreen writes in
+CoD3.log. No freeze or teleport commands are used. Omit --v4 when building
+to reproduce V3.1.
+
+### Why startup failed
+
+Forcing only the V3.1 BSP leaves into cell 1 reproduced the lock. Both
+runs opened the zone files. At mission +9 s the forced inventory had zero
+type-11 actors versus 15 with stock BSP, including Dixon, Huxley and Guzzo.
+Only the control cleared introScreen within the 50 s run, via 0x8911898C
+after the title routine at 0x89112640. The stock level scene already has
+zero instances, groups and effects. Losing the spatial partition breaks
+opening actor initialization. The precise wait and individual required
+actors remain unproven. Both side-squad look-at triggers remain intact.
+
+V3.1 generated the room in cell 1 while the start belongs to cell 9.
+V4 uses zn01 cell 9 above terrain with the stock BSP byte-for-byte.
+Moving only info_player_start produced (-440,-4190,485) then
+(-903,-4444,-281) within a second. That XY matches a unique script_origin.
+Moving both markers to (-440,-4190,484) lets the opening script position
+the player inside. No executable or mission script edits are required.
+
+### Verification
+
+Two fresh SP launches using independently generated, byte-identical level
+and zone packages cleared the intro. The player settled at (-440,-4190,480),
+walked south at 184 units/s, stopped at y=-4559, turned and stopped at
+x=-71. The repeat also reached x=-809. These stops are 15 units inside
+the respective wall faces. Reversing and strafing kept feet at z=480.
+Native frames show directional wall shading, floor, sky and first-person
+view without terrain covering the room. Scripts continue below. Smoke can
+drift across the open room and the mission HUD remains. A distinct cast
+shadow on the floor is unverified. The character station is separate.
+All 18 C++ and four Python checks passed. MP and host code are unchanged.
+
+## Historical V3.1 SP graybox (Chambois) — checkpoint, intro beat blocks play
 
 `build_lab_sp.py` adapts the MP builder to the Chambois single-player
 template with the same native tools: a low-curb graybox room (floor +

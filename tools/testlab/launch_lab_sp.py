@@ -20,7 +20,10 @@ def main():
     args = parser.parse_args()
     exe, game, session = (path.resolve() for path in (args.exe, args.game, args.session))
     support = (args.support or exe.parent).resolve()
-    if not (game/"enhanced-test-lab-sp-v1.txt").is_file():
+    v4 = (game/"enhanced-test-lab-sp-v4.txt").is_file()
+    if v4 and (args.checkpoint or args.seed_saves):
+        parser.error("V4 uses a fresh campaign start")
+    if not v4 and not (game/"enhanced-test-lab-sp-v1.txt").is_file():
         parser.error("Build the private SP game directory first (build_lab_sp.py)")
     session.mkdir(parents=True)
     shutil.copyfile(exe, session/"CoD3.exe")
@@ -39,7 +42,15 @@ def main():
         shutil.copytree(args.seed_saves.resolve(), session/"saves", dirs_exist_ok=True)
     env = {key: value for key, value in os.environ.items() if not key.upper().startswith("COD3_")}
     env.update(LOCALAPPDATA=str(session/"cache"), COD3_SAVES=str(session/"saves"))
-    if args.verify:
+    if v4:
+        env.update(COD3_MAP="chambois,14", COD3_PAD="5:start 8:a", COD3_SKIPFILMS="1",
+                   COD3_NOFILMS="1", COD3_CMD="24:god")
+        if args.verify:
+            env.update(COD3_BACKGROUND="1", COD3_COOP_HIDDEN="1", COD3_NOPAD="1",
+                       COD3_RENDER_STATS="1", COD3_PROBE40="9",
+                       COD3_PAD="5:start 8:a 32:ly+/3 37:rx+100/1 41:ly+/3 47:ly-/2 53:lx-/3 60:ly-/3",
+                       COD3_COOP_SHOTS="29 34 40 45 51 58 65 85 105 125")
+    elif args.verify:
         # Proven SP harness pattern (work/run-campaign.py): spmap issued by
         # COD3_MAP at that clock second, menu driven by COD3_PAD, films
         # skipped. The graybox sits on the original player start; after
