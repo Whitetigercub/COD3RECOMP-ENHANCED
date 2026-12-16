@@ -305,7 +305,10 @@ The display uses the selected actor's existing model slots and attachments
 and a separate native generic_human animation tree. It starts
 stand_alertb_idle1 once and leaves animation playback to the engine.
 The display has no combat AI. Its position does not track the player.
-Panzergrenadier outfits inherit the selected mission actor's equipment.
+Dixon uses the named campaign actor. The Panzergrenadier preset uses the
+body, gear, head and helmet from the validated station capture. The native
+setter must resolve all four names or the display is removed. The matched
+campaign actor still supplies its animation list and Panzerschreck attachment.
 
 Both displays rendered in native SP at near and far distances and from
 different viewing angles. The logs showed the idle phase wrapping while
@@ -313,3 +316,21 @@ the display remained at (-440,-4330,480). All 22 regression checks passed
 using the existing C++ test binaries and Python tests. The V4 room build
 was reused. No distinct character cast shadow was visible on its gray
 floor in the captured views. Shadow acceptance remains open.
+
+### Cast-shadow check
+
+A bounded comparison used the same stationary camera in two V4 sessions,
+with Dixon present in one and the room empty in the other. The 42-second
+rendered frames show Dixon's silhouette without a separate cast shadow
+on the visible floor. The center floor below his feet was pixel-identical.
+The draw capture at swap 2400 recorded 22 depth-only draws with Dixon and
+three in the control. The room's 180-index submission used pixel shader
+94bf726b375d3b06 and the same texture-binding signature in both runs.
+These counts do not identify a specific shadow cascade or establish why
+no cast shadow reaches the visible floor. The shadow requirement remains
+unmet on this room. The map builder and renderer were left unchanged.
+
+Two fresh launches resolved the same four preset models and the same
+Panzerschreck attachment from different source entity handles and
+different randomized source outfits. The images show the same assembled
+character in both sessions.

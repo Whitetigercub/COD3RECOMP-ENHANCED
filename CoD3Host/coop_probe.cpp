@@ -179,7 +179,7 @@ namespace
         return b != -1 ? uint32_t(b) : Guest::Read32(base, Guest::Read32(base, 0x82A2AB6C) + 40);
     }
     // a script_model dressed as entity src: its four models, its attachments, its tree
-    uint32_t MakePuppet(PPCContext& ctx, uint8_t* base, uint32_t src, const float at[3], float yaw)
+    uint32_t MakePuppet(PPCContext& ctx, uint8_t* base, uint32_t src, const float at[3], float yaw, const char* const* models = nullptr)
     {
         static const uint32_t cls = MakeString(base, "script_model");
         const uint32_t org = Guest::AllocatePhysical(16);
@@ -193,11 +193,21 @@ namespace
         for (int s = 0; s < 4; s++)
         {
             const uint32_t m = ModelSlot(base, src, s);
-            if (!Valid(m)) continue;
+            if (!models && !Valid(m)) continue;
+            const std::string name = models ? models[s] : ResName(base, m);
             c = Call(ctx);
-            c.r3.u64 = e; c.r4.u64 = TextIn(base, ResName(base, m)); c.r5.u64 = uint64_t(-1); c.r6.u64 = uint64_t(s);
+            c.r3.u64 = e; c.r4.u64 = TextIn(base, name); c.r5.u64 = uint64_t(-1); c.r6.u64 = uint64_t(s);
             Guest::Lookup(0x8254EE80)(c, base);
-            printf("p40: puppet: slot %d %s -> %08X (source's %08X)\n", s, ResName(base, m).c_str(), ModelSlot(base, e, s), m);
+            const uint32_t bound = ModelSlot(base, e, s);
+            printf("p40: puppet: slot %d %s -> %08X (source's %08X)\n", s, name.c_str(), bound, m);
+            if (models && (!Valid(bound) || _stricmp(ResName(base, bound).c_str(), name.c_str()) != 0))
+            {
+                printf("testlab: could not bind preset model %s\n", name.c_str());
+                c = Call(ctx);
+                c.r3.u64 = ref;
+                Guest::Lookup(0x824A7280)(c, base);
+                return 0;
+            }
         }
         for (int k = 0; k < 7; k++)
         {
@@ -262,6 +272,12 @@ namespace
 
         const char* actorClass = dixon ? "actor_ally_chmb_dixon" : "actor_axis_pnzr_reg_pshreck";
         const char* target = dixon ? "dixon" : "event1_panzer_guy";
+        // Keep the outfit that passed the V4.1 station run, regardless of
+        // which spawn receives it in the current campaign session.
+        static const char* const panzerModels[] = {
+            "c_pnzgren1_lod2_multi4_2", "c_pnzgren1_lod2_multi4_3_gear",
+            "c_pnzgren1_lod2_multi4_3_head", "c_pnzgren1_lod2_multi4_4_helmet",
+        };
         for (uint32_t i = 2; i < 4096; ++i)
         {
             const uint32_t source = EntityAt(base, i);
@@ -280,7 +296,7 @@ namespace
                     Guest::Read16(base, entry + 4) != 0) continue;
                 attempted = true;
                 const float position[] = { -440.0f, -4330.0f, 480.0f };
-                const uint32_t e = MakePuppet(ctx, base, source, position, 90.0f);
+                const uint32_t e = MakePuppet(ctx, base, source, position, 90.0f, dixon ? nullptr : panzerModels);
                 const int32_t index = e ? IndexOf(base, e) : -1;
                 if (index < 0) return;
                 tree = Guest::Read32(base, e + 552);
