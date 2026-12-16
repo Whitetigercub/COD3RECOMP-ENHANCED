@@ -285,3 +285,31 @@ in `tests/` rebuilt and run, plus `g43_selection_test.py`,
 `player_storage_patch_test.py`, `server_client_scan_patch_test.py` and
 `session_player_patch_test.py`. No `CoD3Host`/`CoD3RecompLib` source differs
 from `main` on this branch.
+
+## V4.1 campaign character station
+
+Use the existing V4 game package and a singleplayer executable built with
+V4.1. Start a fresh session with one display selection.
+
+```bat
+python -B tools/testlab/launch_lab_sp.py --exe "D:\Runtime\CoD3.exe" --game "D:\V4-copy" --session "D:\V41-dixon" --station dixon
+python -B tools/testlab/launch_lab_sp.py --exe "D:\Runtime\CoD3.exe" --game "D:\V4-copy" --session "D:\V41-panzer" --station panzergrenadier
+```
+
+Wait for the mission title to clear and the selected campaign actor to load.
+The display faces the start at (-440,-4330,480). Walk around it and change
+distance using normal controls. The launcher hides the viewmodel and HUD
+for inspection. Quit and use a new session to reset or change character.
+
+The display uses the selected actor's existing model slots and attachments
+and a separate native generic_human animation tree. It starts
+stand_alertb_idle1 once and leaves animation playback to the engine.
+The display has no combat AI. Its position does not track the player.
+Panzergrenadier outfits inherit the selected mission actor's equipment.
+
+Both displays rendered in native SP at near and far distances and from
+different viewing angles. The logs showed the idle phase wrapping while
+the display remained at (-440,-4330,480). All 22 regression checks passed
+using the existing C++ test binaries and Python tests. The V4 room build
+was reused. No distinct character cast shadow was visible on its gray
+floor in the captured views. Shadow acceptance remains open.

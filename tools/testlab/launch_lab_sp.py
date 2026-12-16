@@ -17,10 +17,14 @@ def main():
     parser.add_argument("--seconds", type=int, default=70)
     parser.add_argument("--seed-saves", type=Path, default=None, help="saves dir copied into the session (checkpoint resume tests)")
     parser.add_argument("--checkpoint", action="store_true", help="frontend Continue-load path instead of fresh spmap")
+    parser.add_argument("--station", choices=("dixon", "panzergrenadier"),
+                        help="campaign character display (requires the V4.1 SP runtime)")
     args = parser.parse_args()
     exe, game, session = (path.resolve() for path in (args.exe, args.game, args.session))
     support = (args.support or exe.parent).resolve()
     v4 = (game/"enhanced-test-lab-sp-v4.txt").is_file()
+    if args.station and not v4:
+        parser.error("--station requires a V4 package")
     if v4 and (args.checkpoint or args.seed_saves):
         parser.error("V4 uses a fresh campaign start")
     if not v4 and not (game/"enhanced-test-lab-sp-v1.txt").is_file():
@@ -85,6 +89,12 @@ def main():
                        COD3_CMD=("24:god;65:setviewpos -904 -4405 -261 270 0;"
                                  "75:setviewpos -904 -4405 -261 270 0;"
                                  "85:setviewpos -904 -4405 -261 90 0;95:where;100:quit"))
+    if args.station:
+        env.update(COD3_TESTLAB_STATION=args.station, COD3_PROBE40="9")
+        env["COD3_CMD"] += ";32:cg_drawgun 0;33:cg_draw2D 0"
+        if args.verify:
+            env.update(COD3_PAD="5:start 8:a 41:ly+/0.25 46:ly-/0.7 49:lx+/0.9 51:rx-62/1",
+                       COD3_COOP_SHOTS="39 44 48 55 65")
     with subprocess.Popen([str(session/"CoD3.exe")], cwd=session, env=env,
                           creationflags=subprocess.DETACHED_PROCESS) as process:
         try:

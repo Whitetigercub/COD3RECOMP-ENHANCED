@@ -221,6 +221,91 @@ namespace
         c = Call(ctx); c.r3.u64 = e; Guest::Lookup(0x82513198)(c, base);
         return e;
     }
+    uint32_t NameHash(const char* t);
+
+    void TestLabStation(PPCContext& ctx, uint8_t* base)
+    {
+        static const char* const station = getenv("COD3_TESTLAB_STATION");
+        if (!station || Clock() - g_missionAt < 14.0) return;
+        const bool dixon = strcmp(station, "dixon") == 0;
+        if (!dixon && strcmp(station, "panzergrenadier") != 0) return;
+
+        // Only create a display inside the elevated private Chambois room.
+        // Ordinary campaign starts never reach this floor.
+        const uint32_t player = EntityAt(base, 1);
+        if (!player || fabsf(F(base, player + 344) - 480.0f) > 2.0f ||
+            fabsf(F(base, player + 336) + 440.0f) > 369.5f ||
+            fabsf(F(base, player + 340) + 4190.0f) > 369.5f) return;
+
+        static bool attempted = false;
+        static uint32_t display = 0, handle = 0, tree = 0;
+        static uint16_t idleSlot = 0;
+        static double nextReport = 0;
+        if (attempted)
+        {
+            if (!display || Clock() < nextReport) return;
+            nextReport = Clock() + 4.0;
+            const uint32_t index = handle & 0x3FFF;
+            if (EntityAt(base, index) != display || RefOf(base, index) != handle ||
+                Guest::Read32(base, display + 552) != tree)
+            {
+                puts("testlab: display handle or animation tree retired");
+                display = 0;
+                return;
+            }
+            printf("testlab: display %08X xyz %.1f %.1f %.1f idle phase %.3f\n",
+                   handle, F(base, display + 336), F(base, display + 340),
+                   F(base, display + 344), F(base, InfoPool + 52u * idleSlot + 16));
+            fflush(stdout);
+            return;
+        }
+
+        const char* actorClass = dixon ? "actor_ally_chmb_dixon" : "actor_axis_pnzr_reg_pshreck";
+        const char* target = dixon ? "dixon" : "event1_panzer_guy";
+        for (uint32_t i = 2; i < 4096; ++i)
+        {
+            const uint32_t source = EntityAt(base, i);
+            if (!source || base[source] != 11 || !Valid(ModelSlot(base, source, 0)) ||
+                BrocText(base, source + 564) != actorClass || BrocText(base, source + 572) != target) continue;
+            const uint32_t sourceTree = Guest::Read32(base, source + 552);
+            if (!Valid(sourceTree) || ListName(base, sourceTree) != "generic_human") continue;
+            const uint32_t list = Guest::Read32(base, sourceTree + 8);
+            if (!Valid(list)) continue;
+            const uint32_t count = Guest::Read32(base, list + 4), entries = Guest::Read32(base, list + 8);
+            if (!Valid(entries) || count > 4096) continue;
+            for (uint32_t anim = 0; anim < count; ++anim)
+            {
+                const uint32_t entry = entries + 28 * anim;
+                if (Guest::Read32(base, entry) != NameHash("stand_alertb_idle1") ||
+                    Guest::Read16(base, entry + 4) != 0) continue;
+                attempted = true;
+                const float position[] = { -440.0f, -4330.0f, 480.0f };
+                const uint32_t e = MakePuppet(ctx, base, source, position, 90.0f);
+                const int32_t index = e ? IndexOf(base, e) : -1;
+                if (index < 0) return;
+                tree = Guest::Read32(base, e + 552);
+                if (!Valid(tree) || tree == sourceTree || Guest::Read32(base, tree + 8) != list) return;
+                PPCContext c = Call(ctx);
+                c.r3.u64 = tree;
+                c.r4.u64 = anim;
+                c.f1.f64 = 1.0;
+                c.f2.f64 = 0.0;
+                c.f3.f64 = 1.0;
+                c.r8.u64 = c.r9.u64 = c.r10.u64 = 0;
+                Guest::Lookup(0x82500A40)(c, base);
+                idleSlot = Guest::Read16(base, tree + 24 + 2 * anim);
+                if (!idleSlot) return;
+                SetF(base, InfoPool + 52u * idleSlot + 40, 1.0f);
+                display = e;
+                handle = RefOf(base, uint32_t(index));
+                printf("testlab: %s source %08X display %08X tree %08X idle %u\n",
+                       station, RefOf(base, i), handle, tree, anim);
+                fflush(stdout);
+                return;
+            }
+        }
+    }
+
     void InFront(const uint8_t* base, float out[3], float* yaw, float dist)
     {
         const uint32_t me = EntityAt(base, 1);
@@ -518,6 +603,7 @@ void Probe40Frame(PPCContext& ctx, uint8_t* base)
     static const double at = [] { const char* t = getenv("COD3_PROBE40"); return t ? atof(t) : 40.0; }();
     static int censuses = 0;
     if (censuses < 2 && Clock() - g_missionAt >= at + censuses * 60) { censuses++; Census(base); }
+    TestLabStation(ctx, base);
     Puppet(ctx, base);
     Freeze(ctx, base);
     AnimStats(base);
