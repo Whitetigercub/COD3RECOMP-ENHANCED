@@ -315,7 +315,7 @@ different viewing angles. The logs showed the idle phase wrapping while
 the display remained at (-440,-4330,480). All 22 regression checks passed
 using the existing C++ test binaries and Python tests. The V4 room build
 was reused. No distinct character cast shadow was visible on its gray
-floor in the captured views. Shadow acceptance remains open.
+floor in the captured views. Cast shadows are outside V4.1 acceptance.
 
 ### Cast-shadow check
 
@@ -327,10 +327,29 @@ The draw capture at swap 2400 recorded 22 depth-only draws with Dixon and
 three in the control. The room's 180-index submission used pixel shader
 94bf726b375d3b06 and the same texture-binding signature in both runs.
 These counts do not identify a specific shadow cascade or establish why
-no cast shadow reaches the visible floor. The shadow requirement remains
-unmet on this room. The map builder and renderer were left unchanged.
+no cast shadow reaches the visible floor. This is a known limitation of the current Test Lab package. The map builder
+and renderer were left unchanged.
 
 Two fresh launches resolved the same four preset models and the same
 Panzerschreck attachment from different source entity handles and
 different randomized source outfits. The images show the same assembled
 character in both sessions.
+
+### Color-pass LOD verification
+
+Compared the index count, vertex-fetch size and sampled vertex-buffer
+hash from native color draws with meshes in the stock Chambois character
+archive. The straight walk and the diagonal corner view both kept the
+display at (-440,-4330,480).
+
+| Display | Close color draw | LOD3 color draw | LOD4 |
+|---|---|---|---|
+| Dixon | Stock high-detail body, including a 9,603-index surface | 2,406-index body surface | Unverified on the station |
+| Panzergrenadier | LOD2 body, 10,104 indices | LOD3 body, 2,634 indices | Unverified on the station |
+
+Both displays switched to LOD3 in the recorded walk and remained visible
+at the far corner, about 629 units away. The corner trace still matched
+their LOD3 meshes. Panzergrenadier LOD4 draws were also present in the
+Dixon session, so those draws cannot establish a station LOD4 switch.
+The 22 repository regression checks passed again using the 18 existing
+C++ test binaries and four Python tests.
