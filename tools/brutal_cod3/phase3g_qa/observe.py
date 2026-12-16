@@ -17,6 +17,12 @@ def main():
     parser.add_argument("--support", type=Path, required=True)
     parser.add_argument("--session", type=Path, required=True)
     parser.add_argument("--census", type=int, default=22, help="Seconds after mission entry")
+    parser.add_argument("--map", default="chambois",
+                        choices=("blkbrn", "chambois", "crssrds", "falaise", "forest", "fuelplnt",
+                                 "hostage", "island", "laison", "mace2", "mayenne", "nightd", "saint_lo", "stbert"))
+    parser.add_argument("--seconds", type=int, default=70)
+    parser.add_argument("--pad", default="5:start 8:a")
+    parser.add_argument("--restart-at", type=int, help="Queue the existing native map_restart command")
     args = parser.parse_args()
     game, exe, support, session = (p.resolve() for p in (args.game, args.exe, args.support, args.session))
     with exe.open("rb") as stream:
@@ -37,13 +43,19 @@ def main():
         (session / folder).mkdir()
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith("COD3_")}
     env.update(LOCALAPPDATA=str(session / "cache"), COD3_SAVES=str(session / "saves"),
-               COD3_MAP="chambois,24", COD3_PAD="5:start 8:a", COD3_CMD="34:god",
+               COD3_MAP=f"{args.map},24", COD3_PAD=args.pad,
                COD3_BACKGROUND="1", COD3_COOP_HIDDEN="1", COD3_NOPAD="1",
                COD3_SKIPFILMS="1", COD3_NOFILMS="1", COD3_RENDER_STATS="1",
                COD3_PROBE40=str(args.census), COD3_COOP_SHOTS="39 48 57 66")
+    if args.map == "chambois":
+        env["COD3_CMD"] = "34:god"
+    if args.restart_at is not None:
+        command = f"{args.restart_at}:map_restart"
+        env["COD3_CMD"] = ";".join(filter(None, (env.get("COD3_CMD"), command)))
+        env["COD3_COOP_SHOTS"] += f" {args.restart_at + 10} {args.restart_at + 22}"
     try:
         subprocess.run([str(session / "CoD3.exe")], cwd=session, env=env,
-                       creationflags=subprocess.DETACHED_PROCESS, timeout=70, check=True)
+                       creationflags=subprocess.DETACHED_PROCESS, timeout=args.seconds, check=True)
     except subprocess.TimeoutExpired:
         # subprocess.run has terminated and reaped this private game process.
         pass
