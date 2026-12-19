@@ -23,6 +23,7 @@ I've kept the older upstream READMEs in [docs/UPSTREAM-README.md](docs/UPSTREAM-
 
 ## MAIN CHANGES
 
+- Added **Make Soldiers More Jolly**: optional Santa hats for supported multiplayer soldiers, with custom 3D models and textures. F11 → Multiplayer. Off by default. *Increases festive spirit. Does not improve morale.*
 - Added **customizable blood** with presets, directional spray, enhanced bloodstains, and optional enemy bullet wounds. F11 → Gameplay → Blood & Gore.
 - Added **modern COD-style hitmarkers**, with sound and customization. F11 - Gameplay.
 - Added **damage-only camera flinch reduction**, reducing camera kick from taking damage. F11 - Gameplay.
