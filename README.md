@@ -12,7 +12,7 @@ If you want the technical write-up, [here's the formal README](docs/README-FORMA
 ## ADDED CHANGES
 
 - Added **Make Soldiers More Jolly**: optional Santa hats for supported soldiers in singleplayer and multiplayer, with custom 3D models and textures. Available through F11, off by default. *Increases festive spirit. Does not improve morale.*
-- Added **enemy dismemberment** and character blood decals with [**BRUTAL COD3 V0.1 Experimental**](#brutal-cod3-v01-experimental). Dismemberment is off by default. F11 → Gameplay → Blood & Gore.
+- Added **enemy dismemberment** inspired by World at War, and character blood decals with [**BRUTAL COD3 V0.1 Experimental**](#brutal-cod3-v01-experimental). Dismemberment is off by default. F11 → Gameplay → Blood & Gore.
 - Added **customizable blood** with presets, directional spray, enhanced bloodstains, and optional Character Blood Decals. F11 → Gameplay → Blood & Gore.
 - Added **modern COD-style hitmarkers**, with sound and customization. F11 - Gameplay.
 - Added **damage-only camera flinch reduction**, reducing camera kick from taking damage. F11 - Gameplay.
@@ -93,28 +93,26 @@ These settings are independent of world blood decals and dismemberment.
 
 ## BRUTAL COD3 V0.1 Experimental
 
-**Dismemberment updates incoming! Expanded campaign compatibility is currently in development.**
+**Expanded campaign compatibility is currently in development.**
 
 Included in the standard single-player build. Required assets are generated automatically from your own game files.
 
 ### Features
-
 - **Enemy dismemberment:** head, arms and legs.
 - **Character blood decals and enemy wounds.**
 
 Enable these separately under **F11 → Gameplay → Blood & Gore**. Both are off by default.
 
 ### Current limitations
-
 - Dismemberment currently supports Panzergrenadiers in Chambois and Laison.
 - One dismembered corpse at a time.
 - Explosion deaths tested in QA; shotgun activation, full LOD coverage and standard-build gameplay rendering still need verification.
 
 ### Planned for V0.2
-
 - Detached limb physics.
 - Bloody stumps.
 - Blood trails.
+- More compatibility
 
 Technical details: [dismemberment](tools/brutal_cod3/phase4c2/README.md) and [decals](tools/brutal_cod3/phase4c3final/README.md).
 
