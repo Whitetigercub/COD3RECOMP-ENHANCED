@@ -9,6 +9,18 @@
 
 Phase 1 will document which engine paths are usable, which require new assets or runtime support, and what evidence is still needed. Any gameplay prototype requires separate approval. Keep the stable baseline available for regression comparisons.
 
+
+## Enhanced stretch goal — COD3 Zombies
+
+Planned, experimental standalone fictional zombie survival mode inspired by World at War. Not a commitment for 1.0.
+
+- Wave-based survival in a dedicated map.
+- Original undead character assets and stylized animations.
+- Round progression, points and unlockable areas.
+- Optional co-op survival, subject to networking feasibility.
+
+Dependencies: finish Jolly Soldiers, establish reusable custom asset and animation tooling, and assess game-mode scripting and multiplayer compatibility. The MP Test Lab is a candidate prototyping environment, not proof of feasibility. Preserve the original campaign and multiplayer modes.
+
 ## Upstream roadmap
 
 The milestones below preserve upstream's original planning context.

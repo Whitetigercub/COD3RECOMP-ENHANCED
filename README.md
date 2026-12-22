@@ -3,27 +3,17 @@
 
 **Call of Duty 3 (Xbox 360) on PC, with the fixes and improvements I want.**
 
-This is my enhanced fork of CoD3Recomp. The current stable source baseline is **Enhanced v0.6.4**, integrated into `main`. My main focus is the campaign, not a random pile of half-finished ideas. [Stable baseline and validation](docs/ENHANCED-BASELINE-0.6.4.md)
+This is my campaign-focused enhanced fork of [hovg-N8/CoD3Recomp](https://github.com/hovg-N8/CoD3Recomp). The current integrated upstream baseline is **CoD3Recomp v0.6.4**, maintained here as **Enhanced v0.6.4**. The validated source is on `main` and pinned by the [`enhanced-v0.6.4` tag](https://github.com/Whitetigercub/COD3RECOMP-ENHANCED/tree/enhanced-v0.6.4). My focus is the campaign, with custom improvements maintained on top of upstream. [Stable baseline and validation](docs/ENHANCED-BASELINE-0.6.4.md)
 
 The game itself is **NOT INCLUDED**. You need your own Xbox 360 version of Call of Duty 3. Legal shit, I know.
 
 If you want the technical write-up, [here's the formal README](docs/README-FORMAL-BACKUP.md).
 
-## Credit where it's due
+## ADDED CHANGES
 
-**[FrankHUN88453/CoD3Recomp](https://github.com/FrankHUN88453/CoD3Recomp) - [hovg-N8/CoD3Recomp](https://github.com/hovg-N8/CoD3Recomp) - [my fork](https://github.com/Whitetigercub/COD3RECOMP-ENHANCED)**
-
-Frank started the recompilation project and PC renderer. hovg-N8 built extensively on top of it, including the v0.5.851 baseline and this v0.6.4 integration. I didn't make their work and I'm not going to pretend I did.
-
-The upstream project already has major campaign improvements, multiplayer features, bots, killstreaks, HDR options, performance changes, and more. **Those are NOT my additions.**
-
-Phase 0 verified multiplayer startup and the local Eder Dam bot pose smoke test. Cross-PC multiplayer remains unverified.
-
-I've kept the older upstream READMEs in [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md), and their big development history is in [docs/PATCH-NOTES.md](docs/PATCH-NOTES.md). The upstream credits and history are still there if you care.
-
-## MAIN CHANGES
-
-- Added **customizable blood** with presets, directional spray, enhanced bloodstains, and optional enemy bullet wounds. F11 → Gameplay → Blood & Gore.
+- Added **Make Soldiers More Jolly**: optional Santa hats for supported soldiers in singleplayer and multiplayer, with custom 3D models and textures. Available through F11, off by default. *Increases festive spirit. Does not improve morale.*
+- Published **[BRUTAL COD3 V0.1 Experimental](#brutal-cod3-v01-experimental)**. The source includes the opt-in SP development build tools for five-region dismemberment and surface-conforming Character Blood Decals.
+- Added **customizable blood** with presets, directional spray, enhanced bloodstains, and optional Character Blood Decals. F11 → Gameplay → Blood & Gore.
 - Added **modern COD-style hitmarkers**, with sound and customization. F11 - Gameplay.
 - Added **damage-only camera flinch reduction**, reducing camera kick from taking damage. F11 - Gameplay.
 - Added **M1 Garand partial reload**.
@@ -38,6 +28,18 @@ I've kept the older upstream READMEs in [docs/UPSTREAM-README.md](docs/UPSTREAM-
 - **Fixed Restart Checkpoint confirmation remaining onscreen** after mouse-clicking Yes.
 - Added experimental blood-decal projection filtering and rendering diagnostics.
 - Integrated upstream's experimental **two-player co-op**. Upstream v0.6.4 expands revive, weapon and interaction sync, and includes multiplayer bot and tank updates.
+
+## Credit where it's due
+
+**[FrankHUN88453/CoD3Recomp](https://github.com/FrankHUN88453/CoD3Recomp) - [hovg-N8/CoD3Recomp](https://github.com/hovg-N8/CoD3Recomp) - [my fork](https://github.com/Whitetigercub/COD3RECOMP-ENHANCED)**
+
+Frank started the original CoD3Recomp project and PC renderer. hovg-N8/CoD3Recomp is the upstream project this fork follows; its v0.6.4 release is the current integrated upstream baseline. I maintain COD3RECOMP-ENHANCED and its additional campaign-focused changes on top. I didn't make their work and I'm not going to pretend I did.
+
+Upstream supplies the underlying recompilation, renderer, campaign and multiplayer functionality, bots, restored content, and other engine improvements. **Those upstream features are NOT my additions.** This fork keeps upstream attribution and documents its own changes separately.
+
+Phase 0 verified multiplayer startup and the local Eder Dam bot pose smoke test. Cross-PC multiplayer remains unverified.
+
+I've kept the older upstream READMEs in [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md), and their big development history is in [docs/PATCH-NOTES.md](docs/PATCH-NOTES.md). The upstream credits and history are still there if you care.
 
 ## Blood & Gore presets
 
@@ -78,11 +80,19 @@ Note: the selected blood preset still applies with Directional spray; it changes
 
 Open **F11 → Gameplay → Blood & Gore → Character Blood Decals**. The option defaults to **Off** and is independent of the gore presets, Bloodstain Style, and Blood Spray Style.
 
-With it on, confirmed torso bullet hits leave **up to five** individually positioned, dark-centered, irregular blood marks on each living enemy. The sixth hit replaces the oldest wound. The marks follow the enemy's spine transform and are **bone-following approximations**, not skinned-mesh decals, so some poses can cause clipping or sliding. They clear on death and on invalid model/entity ownership; **corpse wound persistence is not implemented**. The system uses a fixed 12-enemy capacity.
+On a standard build, torso bullet hits leave up to five bone-following marks on a living enemy. A sixth hit replaces the oldest mark. The marks clear on death or when the owner becomes invalid. The renamed option still reads the old `enemy_wounds` setting and saves it as `character_blood_decals`.
 
-The [private Phase 4C.3 build](tools/brutal_cod3/phase4c3final/README.md) adds surface-conforming decals for the supported Panzergrenadier and configurable per-character and global limits. The five-mark behavior above describes the stock campaign build.
+The experimental build uses the same damage hook and the same toggle to render surface-conforming marks on the supported jacket. Unsupported living enemies use the original bone-following fallback. Each qualifying hit is submitted through one path.
 
-The original single-wound prototype is in [PR #9](https://github.com/Whitetigercub/COD3RECOMP-ENHANCED/pull/9); the five-wound polish is in [PR #10](https://github.com/Whitetigercub/COD3RECOMP-ENHANCED/pull/10). Tests verified hit capture, replacement, entity reuse and cleanup. The five-wound build reached Chambois gameplay, but clear visual confirmation of all five marks on a moving uniform and worst-case performance measurements are still outstanding. An earlier three-wound build reported **56 median FPS off / 55 on** in a short 27-second Island run; don't treat that as a five-wound stress benchmark.
+## BRUTAL COD3 V0.1 Experimental
+
+V0.1 publishes the source and build tools for the experimental SP prototype from `af8c6de`. The prototype requires the [prepared private SP build and local game inputs](tools/brutal_cod3/phase4c3final/README.md). A standard build from `main` exposes the renamed stock decal option. The experimental dismemberment path requires explicit opt-in in the prepared build and defaults to off.
+
+- **Dismemberment.** The supported Panzergrenadier can receive one geometry variant per death: head, left arm, right arm, left leg or right leg. All five rendered in native LOD2 color draws after explosive deaths and native ragdoll activation in the SP Test Lab. The renderer retains the original skeleton and ownership checks, and falls back to stock when its safety checks fail. Ordinary rifle deaths use the stock path. Shotgun recognition is present, with lethal activation still unverified. [Gameplay validation](tools/brutal_cod3/phase4c2/README.md)
+- **Character Blood Decals.** The private build has one F11 control for the former Enemy Wounds feature. Size ranges from **0.5× to 3.0×** with a **1.0×** default and optional random variation for new marks. Lifetime ranges from **0 to 600 seconds**, where **0** keeps marks until owner cleanup or eviction. Capacity defaults to **5 per character** and **60 globally**, with limits of **1–16 per character** and **1–60 globally**. World decals keep their own settings. [Decal settings and validation](tools/brutal_cod3/phase4c3final/README.md)
+- **Validation limits.** The established checkpoint passed **22/22** existing regression checks and logged creation of timed and permanent world decals. Surface marks were observed on a living actor and through native ragdoll and a left-leg geometry swap. Dismemberment can appear after the ragdoll settles. Full three-LOD visual coverage for all five variants, same-hit close-up footage through ragdoll, and normal-campaign replacement rendering remain unverified.
+
+Detached-limb physics, bloody stumps and blood trails are deferred to V0.2.
 
 ## Campaign movement and controls
 
@@ -105,17 +115,29 @@ The sensitivity issue remains open; older brightness reports also need recheckin
 
 See the [menu preview status](docs/MENU-POINTER-PREVIEW.md) and [bug log with reproduction/source leads](docs/MENU-SLIDER-BUGS.md). The slider fixes are deferred for a small follow-up patch.
 
-## Upstream v0.6.4 integration
+## Current upstream baseline: CoD3Recomp v0.6.4
 
-Phase 0 integrated the exact upstream v0.6.4 tag. Both Windows Release executables built, and all 22 repository test programs passed. Live checks covered blood on Chambois, The Island and Forest, checkpoint recovery, a mission-completion transition, the mouse-driven Forest fuse, and five-wound attachment and death cleanup. [Source tag](https://github.com/hovg-N8/CoD3Recomp/tree/v0.6.4) · [Upstream release notes](docs/RELEASE-0.6.4-NOTES.md)
+The current upstream project is [hovg-N8/CoD3Recomp](https://github.com/hovg-N8/CoD3Recomp). This fork integrates the exact upstream [`v0.6.4` release](https://github.com/hovg-N8/CoD3Recomp/tree/v0.6.4), source commit `ee2d32eab5d6dd346c5207aaf39cb0e43d4fb4ff`. The integration was completed on the dedicated branch and then merged into `main`. The validated Enhanced source is pinned by [`enhanced-v0.6.4`](https://github.com/Whitetigercub/COD3RECOMP-ENHANCED/tree/enhanced-v0.6.4) at `35def5a1d6126df2deaea3a29b8bae64e5f08dd6`; the integration merge was followed by a small fix removing three duplicate scripted-action hooks.
+
+The pre-integration Enhanced source is preserved on [`backup/pre-upstream-v0.6.4-20261202`](https://github.com/Whitetigercub/COD3RECOMP-ENHANCED/tree/backup/pre-upstream-v0.6.4-20261202). The exact build provenance, conflict resolutions, executable hashes and validation limits are documented in [ENHANCED-BASELINE-0.6.4.md](docs/ENHANCED-BASELINE-0.6.4.md).
+
+### Integration and validation
+
+Both Windows Release executables built, and all 22 repository test programs passed. The upstream launcher's offline suite also passed 29 core checks, one UI construction check and seven worker checks. Live campaign checks confirmed visible blood on Chambois, The Island and Forest; timed and permanent decal behavior; fresh blood after checkpoint reload; and fresh blood after the tested Forest-to-Island mission-completion transition. The mouse-driven Forest fuse interaction was completed with Direct Mouse Aim enabled. A logging replay verified five-wound movement with the torso and cleanup on death, although close-up visual coverage of all five marks was limited.
+
+Matched short runs with Watch Memory Writes enabled measured baseline → integrated median FPS of 59.0 → 60.0 on Chambois, 50.0 → 56.1 on The Island, and 59.0 → 59.1 on Forest. The Island had a slower worst sampled frame in that comparison. A forced console map transition fault reproduced on both the pre-integration and integrated builds; the tested native mission-completion transition passed.
+
+The upstream v0.6.4 release adds experimental two-player campaign co-op, including revive and checkpoint handling, joiner weapon and event synchronization, plus multiplayer bot and tank changes. Phase 0 verified local multiplayer startup, the Eder Dam bot pose smoke test, and two local co-op copies connecting and loading Forest. Cross-PC networking, co-op revival, later checkpoints and full campaign coverage remain unverified.
 
 Launch Enhanced directly with `CoD3.exe` or `CoD3MP.exe`. The upstream automatic updater is a standalone program for upstream installations. Keep Enhanced installations out of that launcher to protect Enhanced binaries and settings.
 
-## November 2026 update: v0.5.851 integration and performance
+## Historical note: November 2026 v0.5.851 integration (superseded)
 
-Upstream **v0.5.851** was integrated into `main` through [PR #2](https://github.com/Whitetigercub/COD3RECOMP-ENHANCED/pull/2). Merge commit: `a3df8f01261314ed3c1a997e648d9809e0274a50`; vetted integration and follow-up fixes landed with the upstream merge and follow-up cleanup.
+This section records the earlier upstream integration and its investigations. **v0.5.851 is no longer the current upstream baseline; the current integrated upstream is v0.6.4, documented above.**
 
-The original, working pre-integration fork is **still backed up** on GitHub: [`backup/main-before-upstream-20261112`](https://github.com/Whitetigercub/COD3RECOMP-ENHANCED/tree/backup/main-before-upstream-20261112).
+Upstream **v0.5.851** was the previous integration baseline, merged through [PR #2](https://github.com/Whitetigercub/COD3RECOMP-ENHANCED/pull/2). It was superseded by the v0.6.4 integration described above.
+
+The November 12 backup belongs to that earlier integration. The later pre-v0.6.4 Enhanced baseline is preserved separately at [`backup/pre-upstream-v0.6.4-20261202`](https://github.com/Whitetigercub/COD3RECOMP-ENHANCED/tree/backup/pre-upstream-v0.6.4-20261202).
 
 Both Windows Release executables built successfully with FFmpeg enabled, and **19 automated checks passed**. Those checks cover native pointer handling, prompts, hitmarkers, blood simulation/GPU rendering, and weapon/menu integration.
 
@@ -136,9 +158,9 @@ Forest index-buffer handling dropped from roughly **38.5 µs to 0.12 µs per dra
 
 Earlier versions exhibited intermittent disappearing blood, most notoriously on **Chambois**. Extensive diagnostics confirmed that blood could be generated and drawn, but they never established a definitive root cause in the renderer or data path.
 
-Following the v0.5.851 integration and correction of the separate playtest's `watch_writes` setting, the user reported that blood **remained visible on the ground on The Island and Chambois**, including after reloads and checkpoints.
+During the v0.6.4 integration validation, live captures confirmed visible blood on Chambois, The Island and Forest. Tests also confirmed timed decal expiry, permanent decal persistence, fresh blood after a checkpoint reload, and fresh blood after the tested Forest-to-Island mission-completion relaunch. The historical disappearing-blood issue's original root cause was never conclusively established, so regression testing remains mandatory.
 
-**Scope of verification:** Persistence across every campaign map, both Permanent Decals settings, and all checkpoint/reload conditions has **not** been established. Do not misrepresent passing synthetic checks as proof of full reliability.
+The validation scope and remaining limitations are documented in [ENHANCED-BASELINE-0.6.4.md](docs/ENHANCED-BASELINE-0.6.4.md).
 
 The existing experimental blood simulation, visuals and diagnostics remain in the fork. Further speculative renderer rewrites are **on hold**.
 
@@ -149,16 +171,6 @@ The existing experimental blood simulation, visuals and diagnostics remain in th
 A standalone single-player wave-survival mode is planned, reusing existing campaign systems where possible. **For the vertical slice, launch and map selection will live in the F11 overlay**, not a new standalone menu.
 
 Claude's read-only feasibility audit found existing host-side soldier spawning, entity tracking, overlay/HUD, and campaign map-loading mechanisms. **Repeated hostile Axis spawning, independent AI behavior, and custom wave logic still need design work before any implementation is approved.**
-
-### BRUTAL COD3 development
-
-Phase 1 is a read-only dismemberment feasibility audit. It starts with the existing campaign damage, character model, animation, and death paths. See the [development roadmap](docs/ROADMAP.md).
-
-- **Death-physics tuning:** A read-only investigation found an existing lethal physical-response path, but stronger impulses need live testing. Recoverable ragdoll knockdowns are not implemented and have an identified death-callback hazard.
-- **Gruesome headshots:** Proposed brief, directional head-wound blood stream. Accurate head-attachment and death-pose tracking still need to be established.
-- **Movement/combat experiments:** Reload canceling through weapon switches, sprint shooting, slides and boot kicks. Nonlethal physics knockdowns would require a proven AI/animation recovery path.
-
-The BRUTAL COD3 name is a possible future direction, **not a claim that these features ship today**.
 
 ## Building this thing (Windows)
 
@@ -180,9 +192,9 @@ These commands come from the existing upstream build script and README. I haven'
 
 ## AI disclosure, just being clear
 
-**This project was assisted with Codex and playtested by me.** You're free to dislike AI-assisted development, but I'd rather be transparent about my tools than pretend I didn't use them. Also this README is not an apology for the result; it's just the truth.
+**This project was assisted with Codex and playtested by me.** You're free to dislike AI-assisted development, but I'd rather be transparent about my tools than pretend I didn't use them.
 
-I still decide what goes into my fork, and I actually play the damn game.
+I still decide what goes into my fork, and I actually play the game.
 
 Original game assets are not provided. Upstream code and third-party components keep their own attribution and licensing requirements. This README doesn't magically relicense anybody else's work.
 

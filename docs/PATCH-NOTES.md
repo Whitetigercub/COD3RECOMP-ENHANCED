@@ -19,6 +19,15 @@ names.
 
 ---
 
+## Unreleased
+
+### Added
+
+- **Make Soldiers More Jolly:** Optional Santa hats for supported soldiers, featuring original custom 3D geometry, textures and native LOD support.
+  Tooltip: "Increases festive spirit. Does not improve morale." F11 menu, Multiplayer tab, multiplayer only in V1 (the option is hidden in the singleplayer executable; campaign support is deferred), off by default, persisted as `jolly_soldiers` in CoD3Recomp.ini. US private and Wehrmacht helmets at LOD2/3/4 in multiplayer; the original helmet is restored verbatim when turned off, and unsupported soldiers keep their original helmets. No gameplay or animation changes. Conversion pipeline documented in `tools/jolly/README.md`.
+
+---
+
 ## 0.6.4: co-op: the joiner's live-grenade pick-up held back by who used the grenade
 
 - t1003a: still nothing held back; [[0x82A2AB6C]+40] is not the owner (sub_824F18C0's "r5 = JOINER" was a register
