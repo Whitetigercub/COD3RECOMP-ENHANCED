@@ -1,3 +1,4 @@
+#include "brutal_assets.h"
 #include "version.h"
 #include "overlay.h"
 #include "kernel.h"
@@ -845,7 +846,25 @@ namespace
                         if(ImGui::IsItemHovered())ImGui::SetTooltip("Selecting a preset updates the blood settings immediately. Manually changing a setting switches this to Custom. Blood Spray Style is independent of presets.");
                         const bool woundsChanged = ImGui::Checkbox("Character Blood Decals", &g_edit.enemyWounds);
                         if (ImGui::IsItemHovered())
-                            ImGui::SetTooltip("Experimental. Torso bullet hits leave up to five blood marks per living enemy.");
+                            ImGui::SetTooltip("Torso bullet hits leave character decals. Independent of world decals.");
+#ifndef COD3_MP
+                        auto& decals = g_edit.characterDecals;
+                        ImGui::BeginDisabled(!g_edit.enemyWounds);
+                        changed |= ImGui::SliderFloat("Character Blood Decal Size", &decals.size, .5f, 3.f, "%.2fx");
+                        changed |= ImGui::Checkbox("Randomize Character Blood Decal Size", &decals.variation);
+                        changed |= ImGui::SliderInt("Character Blood Decals Per Character", &decals.perCharacter,
+                            1, std::min(decals.total, CharacterDecalSettings::MaxPerCharacter));
+                        changed |= ImGui::SliderInt("Character Blood Decals Global Limit", &decals.total,
+                            1, CharacterDecalSettings::MaxTotal);
+                        decals.perCharacter = std::min(decals.perCharacter, decals.total);
+                        changed |= ImGui::SliderInt("Character Blood Decal Lifetime", &decals.seconds, 0, 600, "%d seconds");
+                        if (ImGui::IsItemHovered()) ImGui::SetTooltip("0 keeps decals until character retirement or eviction.");
+                        ImGui::EndDisabled();
+                        ImGui::BeginDisabled(!BrutalAssets::Ready());
+                        changed |= ImGui::Checkbox("Dismemberment (Experimental)", &g_edit.experimentalDismemberment);
+                        ImGui::EndDisabled();
+                        if (!BrutalAssets::Ready()) ImGui::TextDisabled("%s", BrutalAssets::Status());
+#endif
                         changed |= ImGui::Checkbox("Enable Blood", &b.enabled);
                         ImGui::BeginDisabled(!b.enabled);
                         changed |= ImGui::SliderInt("Blood Amount", &b.amount,0,200,"%d%%");

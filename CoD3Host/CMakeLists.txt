@@ -119,7 +119,43 @@ set(COD3_HOST_SOURCES
     "coop_actionprobe.cpp"    # (0.5.972) the scripted-action probe (COD3_COOP_ACTIONPROBE, generated)
     "coop_memscan.cpp")       # (0.5.987) committed-memory test for co-op probes
 add_executable(CoD3 WIN32 ${COD3_HOST_SOURCES} "resources/CoD3.rc")
-target_sources(CoD3 PRIVATE "damage_flinch_trace.cpp")
+target_sources(CoD3 PRIVATE "damage_flinch_trace.cpp" "brutal_assets.cpp")
+target_link_libraries(CoD3 PRIVATE bcrypt)
+
+# Bundle the local asset preparer as a private helper of the normal SP build.
+# The build script provisions its Python environment. A direct CMake build
+# without the build-time packaging modules continues to support stock gameplay.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+execute_process(COMMAND "${Python3_EXECUTABLE}" -c "import numpy, PyInstaller"
+                RESULT_VARIABLE brutalModules OUTPUT_QUIET ERROR_QUIET)
+if (brutalModules EQUAL 0)
+    set(brutalTools "${CMAKE_CURRENT_SOURCE_DIR}/../tools")
+    set(brutalScript "${brutalTools}/brutal_cod3/distribution/prepare_assets.py")
+    set(brutalOutput "${CMAKE_CURRENT_BINARY_DIR}/brutal-assets/prepare-brutal-assets.exe")
+    file(GLOB brutalDepends CONFIGURE_DEPENDS
+        "${brutalTools}/brutal_cod3/distribution/*.py"
+        "${brutalTools}/brutal_cod3/phase4a/*.py"
+        "${brutalTools}/brutal_cod3/*.py"
+        "${brutalTools}/kapf/*.py")
+    add_custom_command(OUTPUT "${brutalOutput}"
+        COMMAND "${Python3_EXECUTABLE}" -m PyInstaller --clean --noconfirm --onefile
+            --name prepare-brutal-assets
+            --distpath "${CMAKE_CURRENT_BINARY_DIR}/brutal-assets"
+            --workpath "${CMAKE_CURRENT_BINARY_DIR}/brutal-packaging"
+            --specpath "${CMAKE_CURRENT_BINARY_DIR}/brutal-packaging"
+            --paths "${brutalTools}/brutal_cod3"
+            --paths "${brutalTools}/brutal_cod3/phase4a"
+            --paths "${brutalTools}/kapf"
+            "${brutalScript}"
+        DEPENDS ${brutalDepends}
+        VERBATIM)
+    add_custom_target(BrutalAssetHelper DEPENDS "${brutalOutput}")
+    add_dependencies(CoD3 BrutalAssetHelper)
+    install(FILES "${brutalOutput}" DESTINATION brutal-assets)
+else()
+    message(STATUS "CoD3: PyInstaller and NumPy are unavailable; Experimental asset preparation is disabled")
+endif()
+install(TARGETS CoD3 RUNTIME DESTINATION .)
 
 # The HDR mode's shaders (hdr/cod3_hdr.hlsl on RenoDX's shader library and
 # the Prism tone mapper, thirdparty/renodx and thirdparty/prism, both MIT),
@@ -241,7 +277,7 @@ if (TARGET CoD3RecompLibMP)
     endif()
     string(STRIP "${mpOutput}" mpOutput)
     message(STATUS "${mpOutput}")
-    file(GLOB hostFiles CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/*.h" "${CMAKE_CURRENT_SOURCE_DIR}/*.txt")
+    file(GLOB hostFiles CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/*.h" "${CMAKE_CURRENT_SOURCE_DIR}/*.inc" "${CMAKE_CURRENT_SOURCE_DIR}/*.txt")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
         ${hostFiles} "${CMAKE_CURRENT_SOURCE_DIR}/../scripts/make_mp_host.py" "${CMAKE_CURRENT_SOURCE_DIR}/../docs/kernel-imports-mp.txt")
 

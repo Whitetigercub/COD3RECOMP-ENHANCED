@@ -24,7 +24,13 @@ $Root = Split-Path -Parent $PSScriptRoot
 # --- Toolchain -------------------------------------------------------------
 # Clang is required: the recompiled code uses Clang intrinsics and the alias
 # attribute. The MSVC environment supplies the Windows SDK headers only.
-$LlvmBin = 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\Llvm\x64\bin'
+$Clang = Get-Command clang-cl.exe -ErrorAction SilentlyContinue
+$LlvmBin = if ($Clang) { Split-Path -Parent $Clang.Source } else {
+    @(
+        'C:\Program Files\LLVM\bin'
+        'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\Llvm\x64\bin'
+    ) | Where-Object { Test-Path (Join-Path $_ 'clang-cl.exe') } | Select-Object -First 1
+}
 $VsInstaller = 'C:\Program Files (x86)\Microsoft Visual Studio\Installer'
 $VcVars = @(
     'C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat'
@@ -46,7 +52,7 @@ if (-not $VcVars) {
 }
 
 if (-not $VcVars) { throw "vcvars64.bat not found. Install Visual Studio Build Tools." }
-if (-not (Test-Path "$LlvmBin\clang-cl.exe")) { throw "clang-cl not found at $LlvmBin." }
+if (-not $LlvmBin) { throw "clang-cl not found. Install LLVM and add its bin directory to PATH." }
 $env:PATH = "$VsInstaller;$LlvmBin;$env:PATH"
 
 function Invoke-InVsEnv([string]$Command) {
@@ -147,7 +153,23 @@ if ($BuildLib -or $BuildHost) {
 
     Write-Host '==> Compiling' -ForegroundColor Cyan
     $Build = Join-Path $Root 'build'
-    Invoke-InVsEnv "cmake -S `"$Root`" -B `"$Build`" -G Ninja -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5"
+    if ($BuildHost) {
+        # The helper is bundled by CMake. Players only launch CoD3.exe.
+        $AssetEnvironment = Join-Path $Root 'build\brutal-toolchain'
+        $AssetPython = Join-Path $AssetEnvironment 'Scripts\python.exe'
+        if (-not (Test-Path $AssetPython)) {
+            python -m venv $AssetEnvironment
+            if ($LASTEXITCODE -ne 0) { throw 'Could not create the asset build environment' }
+        }
+        & $AssetPython -c 'import numpy, PyInstaller' 2>$null
+        if ($LASTEXITCODE -ne 0) {
+            & $AssetPython -m pip install 'numpy==2.4.6' 'pyinstaller==6.22.3'
+            if ($LASTEXITCODE -ne 0) { Write-Warning 'Experimental asset build dependencies could not be installed. The build will use stock assets.' }
+        }
+    }
+
+    $AssetPythonOption = if ($BuildHost) { "-DPython3_EXECUTABLE=`"$AssetPython`"" } else { "" }
+    Invoke-InVsEnv "cmake -S `"$Root`" -B `"$Build`" -G Ninja -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 $AssetPythonOption"
     $Target = if ($BuildHost) { '--target CoD3' } else { '' }
     Invoke-InVsEnv "cmake --build `"$Build`" $Target --parallel $Jobs"
 

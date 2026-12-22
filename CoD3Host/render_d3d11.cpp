@@ -12,6 +12,19 @@
 // creates a Direct3D object on a draw.
 
 #include "render.h"
+#include "brutal_assets.h"
+#ifndef COD3_MP
+#include "brutal_capture.h"
+void ClearBrutalDrawPackets();
+#endif
+#include "render_state.h"
+namespace {
+#ifndef COD3_MP
+void RetireCorpseGeometry();
+#else
+static void RetireCorpseGeometry() {}
+#endif
+}
 #include "blood_render.h"
 #include "menu_mouse.h"
 #include "DividerFilter.h"
@@ -37,6 +50,8 @@
 
 #include <algorithm>
 #include <atomic>
+#include <set>
+#include <tuple>
 #include <climits>
 #include <condition_variable>
 #include <chrono>
@@ -3132,16 +3147,83 @@ bool Render::Enabled()
     return Start();
 }
 
+#ifndef COD3_MP
+namespace
+{
+struct OwnedSurface
+{
+    unsigned lod{}, part{}, stockIndices{}, indexCount{};
+    std::vector<uint8_t> declaration, vertices, indices;
+    unsigned mode{};
+};
+std::vector<OwnedSurface> ReplayGeometry(Region region)
+{
+    std::vector<OwnedSurface> result;
+    const auto path = BrutalAssets::Payload(std::string("phase4-") + RegionName(region) + ".bin");
+    if (path.empty()) return {};
+    std::unique_ptr<FILE,decltype(&fclose)> file(_wfopen(path.c_str(), L"rb"),fclose);
+    if(!file) return {};
+    uint32_t header[3]{};
+    if(fread(header,4,3,file.get())!=3 || header[0]!=0x34444243 || header[1]!=uint32_t(region) || header[2]!=11) return {};
+    std::set<std::tuple<unsigned,unsigned,unsigned>> keys;
+    for(unsigned i=0;i<header[2];++i) {
+        uint32_t h[8]{};
+        if(fread(h,4,8,file.get())!=8 || h[0]<2 || h[0]>4 || h[1]<1 || h[1]>3 || !h[2] ||
+           h[3]>2 || !h[5] || h[5]>512 || h[6]>(1u<<20) || h[7]>(1u<<20) ||
+           !keys.emplace(h[0],h[1],h[2]).second) return {};
+        if(h[3]==1 && (!h[4] || h[4]%3 || uint64_t(h[4])*2!=h[7] || !h[6] || h[6]%60)) return {};
+        if(h[3]!=1 && (h[6] || h[7] || h[4]!=(h[3]==0?h[2]:0))) return {};
+        OwnedSurface surface{h[0],h[1],h[2],h[4]};
+        surface.mode=h[3];
+        for(auto entry:{std::pair{&surface.declaration,h[5]},std::pair{&surface.vertices,h[6]},std::pair{&surface.indices,h[7]}}) {
+            entry.first->resize(entry.second);
+            if(entry.second && fread(entry.first->data(),1,entry.second,file.get())!=entry.second) return {};
+        }
+        for(size_t j=0;j<surface.indices.size();j+=2)
+            if((unsigned(surface.indices[j])|unsigned(surface.indices[j+1])<<8)>=surface.vertices.size()/60) return {};
+        result.push_back(std::move(surface));
+    }
+    return fgetc(file.get())==EOF?std::move(result):std::vector<OwnedSurface>{};
+}
+}
+#include "brutal_geometry.inc"
+
+void DrainCorpseGeometryForExit()
+{
+    corpseGeometryClosing.store(true);
+    // Keep window shutdown responsive if the renderer is already stalled.
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
+    do
+    {
+        std::unique_lock lock(g_mutex, std::try_to_lock);
+        if (lock.owns_lock())
+        {
+            RetireCorpseGeometry();
+            if (!corpseGeometry.owner && retiredCorpseGeometry.empty()) return;
+        }
+        Sleep(5);
+    }
+    while (std::chrono::steady_clock::now() < deadline);
+    CorpseDrawLog("gpu-drain-timeout", 0);
+}
+
+#endif
+
 void Render::Draw(uint32_t initiator, uint32_t indexBase, uint32_t indexWord)
 {
     (void)indexWord;
     std::lock_guard<std::recursive_mutex> lock(g_mutex);
     if (!Start()) return;
+    RetireCorpseGeometry();
     Timed timed(RenderStats::Frame().drawNanoseconds);
     ForgetFreed();
     RenderState::DrawCommand command;
     // 0.5.391: worked out here, run on the drawing thread when it is on.
-    const bool queue = g_queueOn && g_queueActive;
+    const bool queue = g_queueOn && g_queueActive
+#ifndef COD3_MP
+        && !captureActor.handle
+#endif
+        ;
     t_deferring = queue;
     const bool prepared = RenderCommands::PrepareDraw(initiator, indexBase, command);
     // 0.5.809: the dual pistols' left gun and arm: this draw again, mirrored
@@ -3158,9 +3240,22 @@ void Render::Draw(uint32_t initiator, uint32_t indexBase, uint32_t indexWord)
         else
         {
             RenderQueue::Sync(14);
+#ifndef COD3_MP
+            // Selection revocation cannot cross the validated immediate submission.
+            std::unique_lock selection(corpseSelectionMutex, std::defer_lock);
+            if (captureActor.handle) selection.lock();
+            const auto stockIndex = command.indexBuffer;
+            const bool suppress = !mirrored && SuppressOrReplaceCorpseGeometry(command, captureActor);
+            if (!suppress) ExecuteDraw(command);
+            if (command.indexBuffer != stockIndex) UnbindCorpseGeometry();
+#else
             ExecuteDraw(command);
+#endif
         }
     }
+#ifndef COD3_MP
+    captureActor = {};
+#endif
     if (mirrored)
     {
         mirror.blendObject = RenderPipeline::BlendObject(mirror.blend);
@@ -3253,6 +3348,7 @@ void Render::Swap(uint32_t frontBufferPhysical, uint32_t width, uint32_t height)
     std::lock_guard<std::recursive_mutex> lock(g_mutex);
     if (!Start()) return;
     RenderQueue::Sync(12);
+    RetireCorpseGeometry();
     CalibrateTsc();
     QueueReport();
     // COD3_DRAWTHREAD_TOGGLE=seconds: the drawing thread allowed and not in
@@ -3295,6 +3391,9 @@ void Render::Swap(uint32_t frontBufferPhysical, uint32_t width, uint32_t height)
     // The frame's end: onto the window, the counters closed, the next
     // frame's settings taken.
     const Settings::Values settings = Settings::Get();
+#ifndef COD3_MP
+    ClearBrutalDrawPackets();
+#endif
     PresentLocked(settings, true);
     RenderStats::EndFrame();
     // Verify mode (verify.h): what each check has looked at, every ten
@@ -3341,6 +3440,7 @@ void Render::PresentIdle()
     if (!lock.owns_lock()) return;
     if (!g_started || g_failed) return;
     RenderQueue::Sync(13);
+    RetireCorpseGeometry();
     PresentLocked(Settings::Get(), false);
 }
 

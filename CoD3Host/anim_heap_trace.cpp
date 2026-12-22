@@ -868,11 +868,13 @@ PPC_FUNC(sub_824F3F50)
     if (--t_treeDepth == 0) AfterTreeCall("clearing a tree", tree, 0, caller);
 }
 
+extern "C" void CorpseTreeFree(uint8_t*, uint32_t, uint32_t);
 extern "C" PPC_FUNC(__imp__sub_824F2238);
 PPC_FUNC(sub_824F2238)
 {
     const uint32_t tree = ctx.r3.u32, caller = uint32_t(ctx.lr);
     t_treeDepth++;
+    CorpseTreeFree(base, tree, caller);
     __imp__sub_824F2238(ctx, base);
     if (--t_treeDepth == 0) AfterTreeCall("freeing a tree", tree, 0, caller);
 }

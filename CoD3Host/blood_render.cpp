@@ -1,3 +1,4 @@
+#include "brutal_surface_limits.h"
 #include "blood_diag.h"
 extern void BloodDiagnosticEye(float* eye);
 #include "blood_render.h"
@@ -26,7 +27,7 @@ ComPtr<ID3D11SamplerState> maskSampler;
 #ifdef COD3_MP
 constexpr int Capacity=Blood::MaxVertices;
 #else
-constexpr int Capacity=Blood::MaxVertices+EnemyWounds::MaxVertices;
+constexpr int Capacity=Blood::MaxVertices+SurfaceDecalLimits::Vertices;
 #endif
 
 bool CreateMasks(ID3D11Device* device){
@@ -196,4 +197,3 @@ if(BloodDiag::On()){
  context->IASetInputLayout(nullptr);buffer=nullptr;context->IASetVertexBuffers(0,1,&buffer,&stride,&offset);
  return true;
 }
-

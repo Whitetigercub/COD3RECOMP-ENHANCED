@@ -1,3 +1,8 @@
+#ifdef COD3_MP
+static inline void CorpseDecodedPacket(unsigned, unsigned, unsigned, unsigned) {}
+#else
+extern "C" void CorpseDecodedPacket(unsigned, unsigned, unsigned, unsigned);
+#endif
 // The GPU side of the runtime: the register file the graphics driver writes to,
 // and the command processor that reads what it queues.
 //
@@ -1966,6 +1971,7 @@ namespace
                     // native path's first step; off, since the stream's
                     // program was found to agree with it).
                     const uint32_t lastWord = base + (cursor + count) * 4;
+                    CorpseDecodedPacket(lastWord, g_registerFile[0x2208].load(std::memory_order_relaxed), opcode, g_registerFile[0x2104].load(std::memory_order_relaxed));
                     if ((g_registerFile[0x2208].load(std::memory_order_relaxed) & 7) == 4)
                     {
                         uint32_t programPhysical = 0, programDwords = 0;
@@ -1993,6 +1999,7 @@ namespace
                     if (TraceConstants()) printf("const: draw vs_%016llx\n", (unsigned long long)Render::CurrentProgramHash(false));
                     const uint32_t w1 = Guest::Read32(Guest::Base, base + (cursor + 1) * 4);
                     if (NativeState::Checking() && !NativeState::Executing()) NativeState::Check(base + (cursor + count) * 4, w1, 0);
+                    CorpseDecodedPacket(base + (cursor + count) * 4, g_registerFile[0x2208].load(std::memory_order_relaxed), opcode, g_registerFile[0x2104].load(std::memory_order_relaxed));
                     DumpDraw("DRAW_INDX_2", header, w1,
                         cursor + 2 < dwords ? Guest::Read32(Guest::Base, base + (cursor + 2) * 4) : 0);
                     const bool native = NativeState::Begin(base + (cursor + count) * 4);

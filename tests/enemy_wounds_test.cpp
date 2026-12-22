@@ -63,6 +63,23 @@ namespace
 }
 
 bool Settings::EnemyWoundsEnabled() { return enabled; }
+bool Settings::DismembermentEnabled() { return false; }
+Settings::Values Settings::Get()
+{
+    Settings::Values settings;
+    settings.enemyWounds = enabled;
+    return settings;
+}
+bool BrutalAssets::Ready() { return false; }
+bool BrutalAssets::Supports(std::string_view) { return false; }
+std::filesystem::path BrutalAssets::Payload(std::string_view) { return {}; }
+const char* Modules::LoadedName() { return ""; }
+uint32_t Coop::ModelSlot(const uint8_t*, uint32_t, int) { return 0; }
+std::string Coop::ResName(const uint8_t*, uint32_t) { return {}; }
+extern "C" PPC_FUNC(__imp__sub_823E5828) {}
+extern "C" PPC_FUNC(__imp__sub_8214D140) {}
+extern "C" PPC_FUNC(__imp__sub_8242D080) {}
+extern "C" PPC_FUNC(__imp__sub_82143F70) {}
 Coop::Mode Coop::GetMode() { return mode; }
 bool Overlay::IsOpen() { return false; }
 namespace Guest
@@ -193,7 +210,8 @@ int main()
     record(Entity, {7, 24, 32}, 20);
     Update(ctx, base);
     assert(Append(verts, MaxVertices) == 12); // Recycled slot starts empty.
-    CheckCenter(verts, {7.20f, 24, 32});
+    CheckCenter(verts, {9.20f, 27, 35});
+    CheckCenter(verts + 6, {7.20f, 24, 32});
     Word(Entity + 776, 0);
     Update(ctx, base);
     assert(Append(verts, MaxVertices) == 6);

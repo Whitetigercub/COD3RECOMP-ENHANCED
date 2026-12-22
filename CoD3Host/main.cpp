@@ -1,3 +1,4 @@
+#include "brutal_assets.h"
 #include "version.h"
 #include "log.h"
 #include "installer.h"
@@ -296,6 +297,9 @@ int Run(int argc, char** argv)
     }
 
     printf("Game: %s\n\n", game.root.string().c_str());
+#ifndef COD3_MP
+    BrutalAssets::Prepare(exeDirectory, game.root);
+#endif
 
     // Useful while the runtime is still missing: install the game without
     // watching the boot stop at the first kernel call.

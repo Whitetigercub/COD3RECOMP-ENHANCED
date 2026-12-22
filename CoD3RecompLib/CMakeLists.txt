@@ -24,6 +24,12 @@ if (PPC_SOURCE_COUNT EQUAL 0)
 endif()
 message(STATUS "CoD3RecompLib: ${PPC_SOURCE_COUNT} recompiled translation units")
 
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+execute_process(
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/../scripts/patch_brutal_draw.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/ppc"
+    COMMAND_ERROR_IS_FATAL ANY)
+
 add_library(CoD3RecompLib STATIC ${PPC_SOURCES})
 
 target_include_directories(CoD3RecompLib PUBLIC

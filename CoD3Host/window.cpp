@@ -15,6 +15,9 @@
 #include "settings.h"
 #include "net.h"   // 0.5.428: PublicShutdown
 #include "render.h"
+#ifndef COD3_MP
+void DrainCorpseGeometryForExit();
+#endif
 #include "input.h"
 #include "native_menu_pointer.h"
 #include "button_prompts.h"
@@ -188,6 +191,9 @@ namespace
         if (message == WM_CLOSE)
         {
             printf("window: close requested; ending the game process\n");
+#ifndef COD3_MP
+            DrainCorpseGeometryForExit();
+#endif
             Net::PublicShutdown();   // 0.5.428: off the public list first
             Log::Finish();
             ExitProcess(0);

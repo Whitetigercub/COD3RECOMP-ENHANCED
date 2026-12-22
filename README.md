@@ -12,7 +12,7 @@ If you want the technical write-up, [here's the formal README](docs/README-FORMA
 ## ADDED CHANGES
 
 - Added **Make Soldiers More Jolly**: optional Santa hats for supported soldiers in singleplayer and multiplayer, with custom 3D models and textures. Available through F11, off by default. *Increases festive spirit. Does not improve morale.*
-- Published **[BRUTAL COD3 V0.1 Experimental](#brutal-cod3-v01-experimental)**. The source includes the opt-in SP development build tools for five-region dismemberment and surface-conforming Character Blood Decals.
+- Added **[BRUTAL COD3 V0.1 Experimental](#brutal-cod3-v01-experimental)** to the standard single-player build. CoD3 prepares compatible character assets locally on first setup. Use F11 → Gameplay → Blood & Gore to opt in.
 - Added **customizable blood** with presets, directional spray, enhanced bloodstains, and optional Character Blood Decals. F11 → Gameplay → Blood & Gore.
 - Added **modern COD-style hitmarkers**, with sound and customization. F11 - Gameplay.
 - Added **damage-only camera flinch reduction**, reducing camera kick from taking damage. F11 - Gameplay.
@@ -80,17 +80,26 @@ Note: the selected blood preset still applies with Directional spray; it changes
 
 Open **F11 → Gameplay → Blood & Gore → Character Blood Decals**. The option defaults to **Off** and is independent of the gore presets, Bloodstain Style, and Blood Spray Style.
 
-On a standard build, torso bullet hits leave up to five bone-following marks on a living enemy. A sixth hit replaces the oldest mark. The marks clear on death or when the owner becomes invalid. The renamed option still reads the old `enemy_wounds` setting and saves it as `character_blood_decals`.
+Torso bullet hits on the supported Panzergrenadier jacket leave surface-conforming decals that follow native animation and ragdoll. Other living enemies use the original bone-following decal and clear it on death. One toggle controls both paths. Existing profiles still load `enemy_wounds`, and the game saves the selection as `character_blood_decals`.
 
-The experimental build uses the same damage hook and the same toggle to render surface-conforming marks on the supported jacket. Unsupported living enemies use the original bone-following fallback. Each qualifying hit is submitted through one path.
+| Character setting | Default | Range |
+| --- | --- | --- |
+| Size | 1.0× | 0.5×–3.0×, with optional variation on newly created marks |
+| Lifetime | 0 seconds | 0–600 seconds. Zero keeps marks until owner cleanup or eviction. |
+| Per-character limit | 5 | 1–16, capped by the global limit |
+| Global limit | 60 | 1–60 shared across characters |
+
+These settings are independent of world blood decals and dismemberment.
 
 ## BRUTAL COD3 V0.1 Experimental
 
-V0.1 publishes the source and build tools for the experimental SP prototype from `af8c6de`. The prototype requires the [prepared private SP build and local game inputs](tools/brutal_cod3/phase4c3final/README.md). A standard build from `main` exposes the renamed stock decal option. The experimental dismemberment path requires explicit opt-in in the prepared build and defaults to off.
+Launch the standard **CoD3.exe** and select your Xbox 360 disc image or extracted game folder using the [normal setup workflow](#building-this-thing-windows). On first setup, the game runs its bundled asset helper automatically. It generates the five geometry variants, skinned decal data, and compatible copies of the Chambois and Laison character archives under `cache/brutal-v01-1` beside the executable. Your source archives remain untouched. Compatible data is reused on subsequent launches. If the helper or a compatible archive is unavailable, the affected campaign uses stock assets.
 
-- **Dismemberment.** The supported Panzergrenadier can receive one geometry variant per death: head, left arm, right arm, left leg or right leg. All five rendered in native LOD2 color draws after explosive deaths and native ragdoll activation in the SP Test Lab. The renderer retains the original skeleton and ownership checks, and falls back to stock when its safety checks fail. Ordinary rifle deaths use the stock path. Shotgun recognition is present, with lethal activation still unverified. [Gameplay validation](tools/brutal_cod3/phase4c2/README.md)
-- **Character Blood Decals.** The private build has one F11 control for the former Enemy Wounds feature. Size ranges from **0.5× to 3.0×** with a **1.0×** default and optional random variation for new marks. Lifetime ranges from **0 to 600 seconds**, where **0** keeps marks until owner cleanup or eviction. Capacity defaults to **5 per character** and **60 globally**, with limits of **1–16 per character** and **1–60 globally**. World decals keep their own settings. [Decal settings and validation](tools/brutal_cod3/phase4c3final/README.md)
-- **Validation limits.** The established checkpoint passed **22/22** existing regression checks and logged creation of timed and permanent world decals. Surface marks were observed on a living actor and through native ragdoll and a left-leg geometry swap. Dismemberment can appear after the ragdoll settles. Full three-LOD visual coverage for all five variants, same-hit close-up footage through ragdoll, and normal-campaign replacement rendering remain unverified.
+Open **F11 → Gameplay → Blood & Gore → Dismemberment (Experimental)** to opt in. Dismemberment defaults to **Off**. **Character Blood Decals** has its own toggle in the same panel.
+
+- **Supported characters.** The experiment targets the previously validated Panzergrenadier body and head combination in compatible Chambois and Laison campaign archives. Other characters keep their stock appearance. Co-op and multiplayer use their usual rendering.
+- **Supported regions.** Head, left arm, right arm, left leg and right leg. A qualifying lethal event can select one region. Native ragdoll and a compatible stabilized corpse draw are required. The experimental renderer selects one corpse at a time. The pose and ownership checks retain stock rendering if a replacement is unsafe.
+- **Validation limits.** Native Test Lab runs rendered all five variants at LOD2 after explosive deaths. The shotgun classifier is present and end-to-end shotgun activation remains unverified. Full visual coverage across all three LODs and all variants remains open. See the [gameplay checkpoint](tools/brutal_cod3/phase4c2/README.md) and [decal checkpoint](tools/brutal_cod3/phase4c3final/README.md) for the private baseline evidence.
 
 Detached-limb physics, bloody stumps and blood trails are deferred to V0.2.
 
@@ -150,7 +159,7 @@ A separate clean playtest installation initially ran Forest and The Island at ex
 | Forest | 9.8 median FPS | 60.0 median FPS |
 | The Island | 14.4 median FPS | 60.0 median FPS |
 
-Forest index-buffer handling dropped from roughly **38.5 µs to 0.12 µs per draw** in the controlled comparison. The old fork (`b22188d`) and stock upstream also reproduced severe slowdowns with memory watch disabled, which makes the issue much more about the per-install configuration state than a clean merge regression.
+Forest index-buffer handling dropped from roughly **38.5 Âµs to 0.12 Âµs per draw** in the controlled comparison. The old fork (`b22188d`) and stock upstream also reproduced severe slowdowns with memory watch disabled, which makes the issue much more about the per-install configuration state than a clean merge regression.
 
 **If a fresh installation runs at unexpectedly low FPS, check F11 → Watch memory writes before assuming the renderer is broken.** Texture-pool optimisation was also different between installations, which can affect the result if the initial game setup differs.
 
@@ -174,7 +183,7 @@ Claude's read-only feasibility audit found existing host-side soldier spawning, 
 
 ## Building this thing (Windows)
 
-You'll need your **own Xbox 360 game dump**, not files from this repo. The upstream build needs **CMake 3.20+**, **Ninja**, **Clang**, and **Visual Studio Build Tools / Windows SDK**. Clang is required for the hosted toolchain and the runtime compile path.
+You'll need your **own Xbox 360 game dump**, not files from this repo. The Windows build needs **CMake 3.20+**, **Ninja**, **Clang**, **Python 3.11+**, and **Visual Studio Build Tools / Windows SDK**. Clang is required for the hosted toolchain and the runtime compile path.
 
 Put your own `default.xex` in `CoD3RecompLib/private/default.xex`. From the repo root, run:
 
@@ -182,13 +191,13 @@ Put your own `default.xex` in `CoD3RecompLib/private/default.xex`. From the repo
 .\scripts\recompile.ps1 -BuildTools -BuildLib -BuildHost
 ```
 
-Then run the built `CoD3.exe` from its output directory. On first launch, setup can use a disc image or an extracted game folder. To point it straight at an ISO, run this **from the executable's folder**:
+The build script installs NumPy and PyInstaller into a local build environment to produce the bundled helper. Launch `build/CoD3Host/CoD3.exe` with its `brutal-assets` folder beside it. To stage a portable folder, run `cmake --install build --prefix ".\Enhanced"`. Players launch only `CoD3.exe`. To start setup with an ISO, run this **from the executable's folder**:
 
 ```powershell
 .\CoD3.exe --iso "D:\path\Call of Duty 3.iso"
 ```
 
-These commands come from the existing upstream build script and README. I haven't freshly verified a clean build on every machine, so I won't claim that every setup is verified. More details are in the upstream docs and build scripts.
+For an extracted game folder, run `CoD3.exe --game "D:\path\Call of Duty 3"` or select the folder in setup. Asset preparation uses your installed game files. It requires no additional player-side Python install or manual asset conversion.
 
 ## AI disclosure, just being clear
 

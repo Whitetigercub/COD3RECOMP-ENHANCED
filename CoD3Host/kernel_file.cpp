@@ -1,3 +1,4 @@
+#include "brutal_assets.h"
 // Xbox 360 kernel imports: the filesystem.
 //
 // The title asks for paths like game:\sp\global.cod or
@@ -280,6 +281,17 @@ namespace
         // like any other file name coming from data.
         if (relative.find("..") != std::string::npos) return {};
 
+#ifndef COD3_MP
+        if (!forWriting && BrutalAssets::Ready())
+        {
+            auto path = relative;
+            std::transform(path.begin(), path.end(), path.begin(),
+                           [](unsigned char ch) { return char(std::tolower(ch)); });
+            const auto prepared = BrutalAssets::Archive(path);
+            std::error_code error;
+            if (!prepared.empty() && fs::is_regular_file(prepared, error)) return prepared;
+        }
+#endif
         return (forWriting ? g_savesRoot : Guest::GameRoot) / fs::path(relative);
     }
 

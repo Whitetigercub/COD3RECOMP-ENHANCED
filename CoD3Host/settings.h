@@ -2,6 +2,7 @@
 // CoD3Recomp.ini beside the executable. Read from any thread through a copy;
 // written by the menu.
 #pragma once
+#include "character_decal_options.h"
 
 #include <cstdint>
 #include "blood.h"
@@ -196,6 +197,8 @@ namespace Settings
         bool improvedSprintStamina = false;
         int walkSpeedBonus = 0;
         bool enemyWounds = false;
+        bool experimentalDismemberment = false;
+        CharacterDecalSettings::Options characterDecals;
         bool jollySoldiers = false;   // Make Soldiers More Jolly: Santa hats (mp_fixes.cpp JollyFrame)
         bool hitmarkers = true;
         bool hitmarkerSound = true;
@@ -229,6 +232,7 @@ namespace Settings
     int DamageFlinch();
     void SetDamageFlinch(int mode);
     bool EnemyWoundsEnabled();
+    bool DismembermentEnabled();
     bool JollySoldiers();
     void Set(const Values& values);
     // Setting them without saving, for a slider dragged in the menu (the

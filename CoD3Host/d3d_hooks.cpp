@@ -169,6 +169,11 @@ COD3_OBSERVE(82154930, GameDraw)
 #define COD3_DRAW_DECLARE(address) extern "C" PPC_FUNC(__imp__sub_##address)
 #endif
 
+#ifdef COD3_MP
+static inline void CorpseDrawPacket(uint8_t*, uint32_t, uint32_t, uint32_t) {}
+#else
+extern "C" void CorpseDrawPacket(uint8_t*, uint32_t, uint32_t, uint32_t);
+#endif
 #define COD3_DRAW(address, call)                                                       \
     COD3_DRAW_DECLARE(address);                                                        \
     PPC_FUNC(sub_##address)                                                            \
@@ -177,6 +182,7 @@ COD3_OBSERVE(82154930, GameDraw)
         const uint32_t before = Guest::Read32(base, device + 40);                      \
         Count(call, device);                                                           \
         COD3_DRAW_BODY(address)(ctx, base);                                            \
+        CorpseDrawPacket(base, device, before, 0x##address);                            \
         NativeState::Recorded(base, device, before, Guest::Read32(base, device + 40)); \
     }
 
@@ -217,6 +223,7 @@ PPC_FUNC(sub_822F3A28)
     const uint32_t before = Guest::Read32(base, device + 40);
     Count(DrawE, device);
     COD3_DRAW_BODY(822F3A28)(ctx, base);
+    CorpseDrawPacket(base, device, before, 0x822F3A28);
     NativeState::Recorded(base, device, before, Guest::Read32(base, device + 40));
     if (!ObservingNow() && StreamPixelPrograms()) return;
     // The device's write pointer stands on the last word written: the

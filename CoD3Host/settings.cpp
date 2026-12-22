@@ -1,3 +1,4 @@
+#include <cmath>
 #include "settings.h"
 
 #include <algorithm>
@@ -127,6 +128,12 @@ int Settings::WalkSpeedBonus()
 {
     std::lock_guard<std::mutex> lock(g_mutex);
     return g_values.walkSpeedBonus;
+}
+
+bool Settings::DismembermentEnabled()
+{
+    std::lock_guard lock(g_mutex);
+    return g_values.experimentalDismemberment;
 }
 
 bool Settings::EnemyWoundsEnabled()
@@ -352,6 +359,12 @@ void Settings::Load(const std::filesystem::path& exeDirectory)
             else if (key == "blood_cloud_opacity") v.blood.cloudOpacity = float(atof(value.c_str()));
             // Retain the old toggle's key and values for the style selector.
             else if (key == "character_blood_decals" || key == "enemy_wounds") v.enemyWounds = value == "1";
+            else if (key == "experimental_dismemberment") v.experimentalDismemberment = value == "1";
+            else if (key == "character_decal_seconds") v.characterDecals.seconds = atoi(value.c_str());
+            else if (key == "character_decal_size") v.characterDecals.size = float(atof(value.c_str()));
+            else if (key == "character_decal_variation") v.characterDecals.variation = value == "1";
+            else if (key == "character_decal_per_character") v.characterDecals.perCharacter = atoi(value.c_str());
+            else if (key == "character_decal_total") v.characterDecals.total = atoi(value.c_str());
             else if (key == "jolly_soldiers") v.jollySoldiers = value == "1";
             else if (key == "blood_stain_variation") {
                 if (value == "0" || value == "1") v.blood.stainVariation = value == "1";
@@ -463,6 +476,11 @@ void Settings::Load(const std::filesystem::path& exeDirectory)
     if (v.effectsResolution < 0 || v.effectsResolution > 2) v.effectsResolution = 0;
     if (!(v.mouseSensitivity >= 0.1f && v.mouseSensitivity <= 3.0f)) v.mouseSensitivity = 1.0f;
     std::lock_guard<std::mutex> lock(g_mutex);
+    auto& decals = v.characterDecals;
+    decals.seconds = std::clamp(decals.seconds, 0, 600);
+    decals.total = std::clamp(decals.total, 1, CharacterDecalSettings::MaxTotal);
+    decals.perCharacter = std::clamp(decals.perCharacter, 1, std::min(decals.total, CharacterDecalSettings::MaxPerCharacter));
+    decals.size = std::isfinite(decals.size) ? std::clamp(decals.size, .5f, 3.f) : 1.f;
     g_values = v;
     g_damageFlinch = damageFlinch;
     Blood::Configure(v.blood);
@@ -509,6 +527,10 @@ void Settings::Save()
         fprintf(file, "blood_cloud_size = %.3f\nblood_cloud_opacity = %.3f\nblood_spray_style = %d\n", v.blood.cloudSize,v.blood.cloudOpacity,v.blood.directionalSprays?1:0);
         fprintf(file, "blood_stain_variation = %d\n", v.blood.stainVariation ? 1 : 0);
         fprintf(file, "character_blood_decals = %d\n", v.enemyWounds ? 1 : 0);
+        const auto& decals = v.characterDecals;
+        fprintf(file, "experimental_dismemberment = %d\ncharacter_decal_seconds = %d\ncharacter_decal_size = %.3f\n"
+                      "character_decal_variation = %d\ncharacter_decal_per_character = %d\ncharacter_decal_total = %d\n",
+                v.experimentalDismemberment, decals.seconds, decals.size, decals.variation, decals.perCharacter, decals.total);
         fprintf(file, "jolly_soldiers = %d\n", v.jollySoldiers ? 1 : 0);
         fprintf(file, "hitmarkers = %d\nhitmarker_sound = %d\nhitmarker_red_kill = %d\nhitmarker_size = %d\nhitmarker_opacity = %d\nhitmarker_duration = %d\nhitmarker_volume = %d\n",
             v.hitmarkers, v.hitmarkerSound, v.hitmarkerRedKill, v.hitmarkerSize, v.hitmarkerOpacity, v.hitmarkerDuration, v.hitmarkerVolume);

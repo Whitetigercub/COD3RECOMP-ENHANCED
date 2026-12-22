@@ -1,16 +1,16 @@
 from pathlib import Path
 import sys
-w=Path(__file__).resolve().parents[1]
-tools=w/"COD3RECOMP-ENHANCED/tools/brutal_cod3"
+here=Path(__file__).resolve().parent
+root=here.parent
+w=root if (root/"COD3RECOMP-ENHANCED").is_dir() else root.parents[2]
+tools=root if (root/"native.py").is_file() else w/"COD3RECOMP-ENHANCED/tools/brutal_cod3"
 sys.path.insert(0,str(tools))
 import numpy as np
 from native import Body, apkf, digest, kapf, target, xemesh
 from companion import HEAD
 source=w/"phase3h/compatibility/game/sp/chambois/char.cod"
-assert digest(source.read_bytes())=="857a2e147032a53ea5a27a9d8cf65fb21059ed1b01d6ae0bae8b2ad9b97f9706"
-
-def outfit():
-    a=kapf.Archive(source)
+def outfit(archive=source):
+    a=kapf.Archive(archive)
     with a.f:
         entries={}
         for i in range(len(a.blocks())):
@@ -33,6 +33,7 @@ def outfit():
                     yield lod,part,i,Body(pack,item,skel,i)
 
 if __name__=="__main__":
+    assert digest(source.read_bytes())=="857a2e147032a53ea5a27a9d8cf65fb21059ed1b01d6ae0bae8b2ad9b97f9706"
     for lod,part,i,b in outfit():
         if lod==2 and part=="body":
             for j,(name,parent) in enumerate(zip(b.names,b.parents)):
