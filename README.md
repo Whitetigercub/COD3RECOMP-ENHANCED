@@ -93,6 +93,8 @@ These settings are independent of world blood decals and dismemberment.
 
 ## BRUTAL COD3 V0.1 Experimental
 
+**Dismemberment updates incoming! Expanded campaign compatibility is currently in development.**
+
 Included in the standard single-player build. Required assets are generated automatically from your own game files.
 
 ### Features
