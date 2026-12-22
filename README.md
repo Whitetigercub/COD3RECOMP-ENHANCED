@@ -74,11 +74,13 @@ The style is saved separately as `blood_spray_style` (`0` for Classic, `1` for D
 
 Note: the selected blood preset still applies with Directional spray; it changes the spray pattern only, not the preset values. All four gore presets are compatible with both Classic and Directional blood.
 
-### Enemy Wounds (campaign)
+### Character Blood Decals (campaign)
 
-Open **F11 → Gameplay → Blood & Gore → Enemy Wounds**. The option defaults to **Off** and is independent of the gore presets, Bloodstain Style, and Blood Spray Style.
+Open **F11 → Gameplay → Blood & Gore → Character Blood Decals**. The option defaults to **Off** and is independent of the gore presets, Bloodstain Style, and Blood Spray Style.
 
 With it on, confirmed torso bullet hits leave **up to five** individually positioned, dark-centered, irregular blood marks on each living enemy. The sixth hit replaces the oldest wound. The marks follow the enemy's spine transform and are **bone-following approximations**, not skinned-mesh decals, so some poses can cause clipping or sliding. They clear on death and on invalid model/entity ownership; **corpse wound persistence is not implemented**. The system uses a fixed 12-enemy capacity.
+
+The [private Phase 4C.3 build](tools/brutal_cod3/phase4c3final/README.md) adds surface-conforming decals for the supported Panzergrenadier and configurable per-character and global limits. The five-mark behavior above describes the stock campaign build.
 
 The original single-wound prototype is in [PR #9](https://github.com/Whitetigercub/COD3RECOMP-ENHANCED/pull/9); the five-wound polish is in [PR #10](https://github.com/Whitetigercub/COD3RECOMP-ENHANCED/pull/10). Tests verified hit capture, replacement, entity reuse and cleanup. The five-wound build reached Chambois gameplay, but clear visual confirmation of all five marks on a moving uniform and worst-case performance measurements are still outstanding. An earlier three-wound build reported **56 median FPS off / 55 on** in a short 27-second Island run; don't treat that as a five-wound stress benchmark.
 
