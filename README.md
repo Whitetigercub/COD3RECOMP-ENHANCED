@@ -12,7 +12,7 @@ If you want the technical write-up, [here's the formal README](docs/README-FORMA
 ## ADDED CHANGES
 
 - Added **Make Soldiers More Jolly**: optional Santa hats for supported soldiers in singleplayer and multiplayer, with custom 3D models and textures. Available through F11, off by default. *Increases festive spirit. Does not improve morale.*
-- Added **[BRUTAL COD3 V0.1 Experimental](#brutal-cod3-v01-experimental)** to the standard single-player build: experimental enemy dismemberment (**disabled by default**, opt in via F11 → Gameplay → Blood & Gore → Dismemberment (Experimental)), unified Character Blood Decals / Enemy Wounds, and automatic local asset preparation from your own game files on first setup - no separate experimental executable, QA launcher, or manual asset conversion. See the BRUTAL COD3 section below for what is implemented in V0.1, what is still experimental, and what is planned for V0.2.
+- Added **enemy dismemberment** and character blood decals with [**BRUTAL COD3 V0.1 Experimental**](#brutal-cod3-v01-experimental). Dismemberment is off by default. F11 → Gameplay → Blood & Gore.
 - Added **customizable blood** with presets, directional spray, enhanced bloodstains, and optional Character Blood Decals. F11 → Gameplay → Blood & Gore.
 - Added **modern COD-style hitmarkers**, with sound and customization. F11 - Gameplay.
 - Added **damage-only camera flinch reduction**, reducing camera kick from taking damage. F11 - Gameplay.
