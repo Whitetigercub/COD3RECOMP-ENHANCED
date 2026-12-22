@@ -9,22 +9,11 @@ The game itself is **NOT INCLUDED**. You need your own Xbox 360 version of Call 
 
 If you want the technical write-up, [here's the formal README](docs/README-FORMAL-BACKUP.md).
 
-## Credit where it's due
-
-**[FrankHUN88453/CoD3Recomp](https://github.com/FrankHUN88453/CoD3Recomp) - [hovg-N8/CoD3Recomp](https://github.com/hovg-N8/CoD3Recomp) - [my fork](https://github.com/Whitetigercub/COD3RECOMP-ENHANCED)**
-
-Frank started the original CoD3Recomp project and PC renderer. hovg-N8/CoD3Recomp is the upstream project this fork follows; its v0.6.4 release is the current integrated upstream baseline. I maintain COD3RECOMP-ENHANCED and its additional campaign-focused changes on top. I didn't make their work and I'm not going to pretend I did.
-
-Upstream supplies the underlying recompilation, renderer, campaign and multiplayer functionality, bots, restored content, and other engine improvements. **Those upstream features are NOT my additions.** This fork keeps upstream attribution and documents its own changes separately.
-
-Phase 0 verified multiplayer startup and the local Eder Dam bot pose smoke test. Cross-PC multiplayer remains unverified.
-
-I've kept the older upstream READMEs in [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md), and their big development history is in [docs/PATCH-NOTES.md](docs/PATCH-NOTES.md). The upstream credits and history are still there if you care.
-
-## MAIN CHANGES
+## ADDED CHANGES
 
 - Added **Make Soldiers More Jolly**: optional Santa hats for supported soldiers in singleplayer and multiplayer, with custom 3D models and textures. Available through F11, off by default. *Increases festive spirit. Does not improve morale.*
-- Added **customizable blood** with presets, directional spray, enhanced bloodstains, and optional enemy bullet wounds. F11 → Gameplay → Blood & Gore.
+- Published **[BRUTAL COD3 V0.1 Experimental](#brutal-cod3-v01-experimental)**. The source includes the opt-in SP development build tools for five-region dismemberment and surface-conforming Character Blood Decals.
+- Added **customizable blood** with presets, directional spray, enhanced bloodstains, and optional Character Blood Decals. F11 → Gameplay → Blood & Gore.
 - Added **modern COD-style hitmarkers**, with sound and customization. F11 - Gameplay.
 - Added **damage-only camera flinch reduction**, reducing camera kick from taking damage. F11 - Gameplay.
 - Added **M1 Garand partial reload**.
@@ -39,6 +28,18 @@ I've kept the older upstream READMEs in [docs/UPSTREAM-README.md](docs/UPSTREAM-
 - **Fixed Restart Checkpoint confirmation remaining onscreen** after mouse-clicking Yes.
 - Added experimental blood-decal projection filtering and rendering diagnostics.
 - Integrated upstream's experimental **two-player co-op**. Upstream v0.6.4 expands revive, weapon and interaction sync, and includes multiplayer bot and tank updates.
+
+## Credit where it's due
+
+**[FrankHUN88453/CoD3Recomp](https://github.com/FrankHUN88453/CoD3Recomp) - [hovg-N8/CoD3Recomp](https://github.com/hovg-N8/CoD3Recomp) - [my fork](https://github.com/Whitetigercub/COD3RECOMP-ENHANCED)**
+
+Frank started the original CoD3Recomp project and PC renderer. hovg-N8/CoD3Recomp is the upstream project this fork follows; its v0.6.4 release is the current integrated upstream baseline. I maintain COD3RECOMP-ENHANCED and its additional campaign-focused changes on top. I didn't make their work and I'm not going to pretend I did.
+
+Upstream supplies the underlying recompilation, renderer, campaign and multiplayer functionality, bots, restored content, and other engine improvements. **Those upstream features are NOT my additions.** This fork keeps upstream attribution and documents its own changes separately.
+
+Phase 0 verified multiplayer startup and the local Eder Dam bot pose smoke test. Cross-PC multiplayer remains unverified.
+
+I've kept the older upstream READMEs in [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md), and their big development history is in [docs/PATCH-NOTES.md](docs/PATCH-NOTES.md). The upstream credits and history are still there if you care.
 
 ## Blood & Gore presets
 
@@ -75,13 +76,23 @@ The style is saved separately as `blood_spray_style` (`0` for Classic, `1` for D
 
 Note: the selected blood preset still applies with Directional spray; it changes the spray pattern only, not the preset values. All four gore presets are compatible with both Classic and Directional blood.
 
-### Enemy Wounds (campaign)
+### Character Blood Decals (campaign)
 
-Open **F11 → Gameplay → Blood & Gore → Enemy Wounds**. The option defaults to **Off** and is independent of the gore presets, Bloodstain Style, and Blood Spray Style.
+Open **F11 → Gameplay → Blood & Gore → Character Blood Decals**. The option defaults to **Off** and is independent of the gore presets, Bloodstain Style, and Blood Spray Style.
 
-With it on, confirmed torso bullet hits leave **up to five** individually positioned, dark-centered, irregular blood marks on each living enemy. The sixth hit replaces the oldest wound. The marks follow the enemy's spine transform and are **bone-following approximations**, not skinned-mesh decals, so some poses can cause clipping or sliding. They clear on death and on invalid model/entity ownership; **corpse wound persistence is not implemented**. The system uses a fixed 12-enemy capacity.
+On a standard build, torso bullet hits leave up to five bone-following marks on a living enemy. A sixth hit replaces the oldest mark. The marks clear on death or when the owner becomes invalid. The renamed option still reads the old `enemy_wounds` setting and saves it as `character_blood_decals`.
 
-The original single-wound prototype is in [PR #9](https://github.com/Whitetigercub/COD3RECOMP-ENHANCED/pull/9); the five-wound polish is in [PR #10](https://github.com/Whitetigercub/COD3RECOMP-ENHANCED/pull/10). Tests verified hit capture, replacement, entity reuse and cleanup. The five-wound build reached Chambois gameplay, but clear visual confirmation of all five marks on a moving uniform and worst-case performance measurements are still outstanding. An earlier three-wound build reported **56 median FPS off / 55 on** in a short 27-second Island run; don't treat that as a five-wound stress benchmark.
+The experimental build uses the same damage hook and the same toggle to render surface-conforming marks on the supported jacket. Unsupported living enemies use the original bone-following fallback. Each qualifying hit is submitted through one path.
+
+## BRUTAL COD3 V0.1 Experimental
+
+V0.1 publishes the source and build tools for the experimental SP prototype from `af8c6de`. The prototype requires the [prepared private SP build and local game inputs](tools/brutal_cod3/phase4c3final/README.md). A standard build from `main` exposes the renamed stock decal option. The experimental dismemberment path requires explicit opt-in in the prepared build and defaults to off.
+
+- **Dismemberment.** The supported Panzergrenadier can receive one geometry variant per death: head, left arm, right arm, left leg or right leg. All five rendered in native LOD2 color draws after explosive deaths and native ragdoll activation in the SP Test Lab. The renderer retains the original skeleton and ownership checks, and falls back to stock when its safety checks fail. Ordinary rifle deaths use the stock path. Shotgun recognition is present, with lethal activation still unverified. [Gameplay validation](tools/brutal_cod3/phase4c2/README.md)
+- **Character Blood Decals.** The private build has one F11 control for the former Enemy Wounds feature. Size ranges from **0.5× to 3.0×** with a **1.0×** default and optional random variation for new marks. Lifetime ranges from **0 to 600 seconds**, where **0** keeps marks until owner cleanup or eviction. Capacity defaults to **5 per character** and **60 globally**, with limits of **1–16 per character** and **1–60 globally**. World decals keep their own settings. [Decal settings and validation](tools/brutal_cod3/phase4c3final/README.md)
+- **Validation limits.** The established checkpoint passed **22/22** existing regression checks and logged creation of timed and permanent world decals. Surface marks were observed on a living actor and through native ragdoll and a left-leg geometry swap. Dismemberment can appear after the ragdoll settles. Full three-LOD visual coverage for all five variants, same-hit close-up footage through ragdoll, and normal-campaign replacement rendering remain unverified.
+
+Detached-limb physics, bloody stumps and blood trails are deferred to V0.2.
 
 ## Campaign movement and controls
 
@@ -160,16 +171,6 @@ The existing experimental blood simulation, visuals and diagnostics remain in th
 A standalone single-player wave-survival mode is planned, reusing existing campaign systems where possible. **For the vertical slice, launch and map selection will live in the F11 overlay**, not a new standalone menu.
 
 Claude's read-only feasibility audit found existing host-side soldier spawning, entity tracking, overlay/HUD, and campaign map-loading mechanisms. **Repeated hostile Axis spawning, independent AI behavior, and custom wave logic still need design work before any implementation is approved.**
-
-### BRUTAL COD3 development
-
-Phase 1 is a read-only dismemberment feasibility audit. It starts with the existing campaign damage, character model, animation, and death paths. See the [development roadmap](docs/ROADMAP.md).
-
-- **Death-physics tuning:** A read-only investigation found an existing lethal physical-response path, but stronger impulses need live testing. Recoverable ragdoll knockdowns are not implemented and have an identified death-callback hazard.
-- **Gruesome headshots:** Proposed brief, directional head-wound blood stream. Accurate head-attachment and death-pose tracking still need to be established.
-- **Movement/combat experiments:** Reload canceling through weapon switches, sprint shooting, slides and boot kicks. Nonlethal physics knockdowns would require a proven AI/animation recovery path.
-
-The BRUTAL COD3 name is a possible future direction, **not a claim that these features ship today**.
 
 ## Building this thing (Windows)
 
