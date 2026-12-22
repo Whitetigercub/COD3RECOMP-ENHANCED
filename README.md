@@ -1,5 +1,8 @@
 # <img src="cod3recomplogo3.png" alt="COD3RECOMP-ENHANCED logo" width="600">
 
+## LATEST UPDATE: DISMEMBERMENT ADDED!
+
+**BRUTAL COD3 V0.1 Experimental is here. More dismemberment updates and expanded campaign compatibility are in development.**
 
 **Call of Duty 3 (Xbox 360) on PC, with the fixes and improvements I want.**
 
