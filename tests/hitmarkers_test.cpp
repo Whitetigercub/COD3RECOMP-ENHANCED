@@ -99,3 +99,5 @@ namespace Guest { uint8_t* Base=nullptr; uint32_t AllocatePhysical(uint32_t){ret
 extern "C" PPC_FUNC(__imp__sub_82448268){}
 
 namespace Overlay { bool IsOpen(){return false;} }
+
+namespace Kernel { void QueueConsoleCommand(const std::string&){} }

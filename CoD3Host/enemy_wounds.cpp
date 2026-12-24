@@ -163,7 +163,8 @@ namespace
     }
 
 unsigned poseTick;
-bool inChambois, inPrivateLaison;
+bool inSupportedMap;
+unsigned stockModelCount{};
 
 FILE* PoseLog()
 {
@@ -343,7 +344,7 @@ void Phase3AStop(FILE* file, uint32_t handle, const char* reason)
 
 void Phase3AFrame(PPCContext& context, uint8_t* base)
 {
-    if (!Settings::DismembermentEnabled() || (!inPrivateLaison && !inChambois)
+    if (!Settings::DismembermentEnabled() || !inSupportedMap
         || Coop::GetMode() != Coop::Mode::Off)
     {
         if (phase3aEnabled || !phase3aBound.empty())
@@ -526,8 +527,8 @@ void Update(PPCContext& ctx, uint8_t* base)
 {
     ++poseTick;
     const std::string_view level = Modules::LoadedName();
-    inChambois = level == "chambois" && BrutalAssets::Supports(level);
-    inPrivateLaison = level == "laison" && BrutalAssets::Supports(level);
+    inSupportedMap = BrutalAssets::Supports(level);
+    stockModelCount = BrutalAssets::StockCount(level);
     Phase3AFrame(ctx, base);
     CharacterDecals::UpdateSurface(ctx,base);
 }
@@ -611,7 +612,7 @@ bool DRegistry(const uint8_t* base,DChoice& d){
   const auto rows=ReadWord(base,reg+12);
   if(!Pointer(rows))continue;
   const auto count=ReadWord(base,rows+120),list=ReadWord(base,rows+124);
-  const unsigned stockCount=inPrivateLaison?148:90;
+  const unsigned stockCount=stockModelCount;
   if(count!=stockCount+6||!Pointer(list))continue;
   unsigned hit=0,alias=0,stock=0;
   for(unsigned i=0;i<count;i++){
@@ -673,7 +674,7 @@ DChoice DSubmit(const uint8_t* base,unsigned mesh,unsigned caller,unsigned place
  unsigned matches=0;
  for(unsigned role=1;role<=3;++role){
    auto slot=Coop::ModelSlot(base,a.entity,DrawSlot(role));
-   if(role==3 && ((!inPrivateLaison && !inChambois) ||
+   if(role==3 && (!inSupportedMap ||
        Coop::ResName(base,slot)!="c_pnzgren1_lod2_multi4_1_helmet")) continue;
    if(!Pointer(slot))continue;
    for(unsigned i=0;i<3;i++){
@@ -750,7 +751,7 @@ PPC_FUNC(sub_8242D080)
     const auto previous = actorDraw;
     auto oldChoice=dNow;dNow={};actorDraw={};
     const auto model = ctx.r3.u32, entity = ctx.r4.u32;
-    if (Pointer(model) && Pointer(entity) && model == ReadWord(base,entity+508) && ((inChambois || inPrivateLaison) && Phase2FSupported(base,entity)) && (base[entity]==11 || base[entity]==13) && Phase2FBody(base,entity)<Phase2FStockBodies.size())
+    if (Pointer(model) && Pointer(entity) && model == ReadWord(base,entity+508) && (inSupportedMap && Phase2FSupported(base,entity)) && (base[entity]==11 || base[entity]==13) && Phase2FBody(base,entity)<Phase2FStockBodies.size())
     {
         const auto tree = ReadWord(base,entity+552);
         actorDraw = {poseTick, entity, ReadWord(base,entity+500), model, tree,

@@ -145,13 +145,20 @@ def prepare(game_root, destination):
         retained = write_variants(staging, surfaces)
         write_decal_mesh(staging, surfaces, retained)
         build_aliases(stock, staging / "chambois.cod", "chambois")
-        laison = game_root / "sp/laison/chars.cod"
-        if laison.is_file():
-            try:
-                build_aliases(laison, staging / "laison.cod", "laison")
-            except (OSError, ValueError) as error:
-                print(f"Laison uses the stock archive: {error}", file=sys.stderr)
-                (staging / "laison.cod").unlink(missing_ok=True)
+        for campaign, relative in (
+            ("laison", "sp/laison/chars.cod"),
+            ("blkbrn", "sp/blkbrn/chars.cod"),
+            ("falaise", "sp/falaise/chars.cod"),
+            ("stbert", "sp/stbert/chars.cod"),
+            ("crssrds", "sp/crssrds/chars.cod"),
+        ):
+            archive = game_root / relative
+            if archive.is_file():
+                try:
+                    build_aliases(archive, staging / f"{campaign}.cod", campaign)
+                except (OSError, ValueError) as error:
+                    print(f"{campaign} uses the stock archive: {error}", file=sys.stderr)
+                    (staging / f"{campaign}.cod").unlink(missing_ok=True)
         staging.rename(destination)
 
 

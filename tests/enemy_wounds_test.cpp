@@ -72,6 +72,7 @@ Settings::Values Settings::Get()
 }
 bool BrutalAssets::Ready() { return false; }
 bool BrutalAssets::Supports(std::string_view) { return false; }
+unsigned BrutalAssets::StockCount(std::string_view) { return 0; }
 std::filesystem::path BrutalAssets::Payload(std::string_view) { return {}; }
 const char* Modules::LoadedName() { return ""; }
 uint32_t Coop::ModelSlot(const uint8_t*, uint32_t, int) { return 0; }

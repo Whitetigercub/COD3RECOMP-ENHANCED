@@ -126,7 +126,7 @@ target_link_libraries(CoD3 PRIVATE bcrypt)
 # The build script provisions its Python environment. A direct CMake build
 # without the build-time packaging modules continues to support stock gameplay.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-execute_process(COMMAND "${Python3_EXECUTABLE}" -c "import numpy, PyInstaller"
+execute_process(COMMAND "${Python3_EXECUTABLE}" -c "import numpy, PyInstaller, PIL"
                 RESULT_VARIABLE brutalModules OUTPUT_QUIET ERROR_QUIET)
 if (brutalModules EQUAL 0)
     set(brutalTools "${CMAKE_CURRENT_SOURCE_DIR}/../tools")

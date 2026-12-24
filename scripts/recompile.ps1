@@ -161,9 +161,9 @@ if ($BuildLib -or $BuildHost) {
             python -m venv $AssetEnvironment
             if ($LASTEXITCODE -ne 0) { throw 'Could not create the asset build environment' }
         }
-        & $AssetPython -c 'import numpy, PyInstaller' 2>$null
+        & $AssetPython -c 'import numpy, PyInstaller, PIL' 2>$null
         if ($LASTEXITCODE -ne 0) {
-            & $AssetPython -m pip install 'numpy==2.4.6' 'pyinstaller==6.22.3'
+            & $AssetPython -m pip install 'numpy==2.4.6' 'pyinstaller==6.22.3' 'pillow==13.0.0'
             if ($LASTEXITCODE -ne 0) { Write-Warning 'Experimental asset build dependencies could not be installed. The build will use stock assets.' }
         }
     }

@@ -24,8 +24,37 @@ namespace
         {"phase4-right-leg.bin", "6e6078aef094302cbc5de6d669af595abc4cc68cc7a374f46c2b0843d5074688"},
         {"character-decals.bin", "bb2097eb727b014858b176932d2966160576da2de32bdea5b33345418a8d0306"},
     };
+    struct CampaignProfile
+    {
+        const char* campaign;
+        const char* stockRelative;
+        const char* stockSha256;
+        const char* generatedName;
+        const char* generatedSha256;
+        unsigned stockModelCount;
+        bool ready{};
+    };
+    CampaignProfile campaigns[]{
+        {"chambois", "sp/chambois/char.cod",
+         "857a2e147032a53ea5a27a9d8cf65fb21059ed1b01d6ae0bae8b2ad9b97f9706", "chambois.cod",
+         "d44e729073ef95543f8b3122187f6888cae8c98d9b8ad560a36f1827f32dc408", 90},
+        {"laison", "sp/laison/chars.cod",
+         "c25ae30bef70bbd8567e778c33b3942c8572f1a26a7d430b202eeebda500ad1f", "laison.cod",
+         "1518b39fc095dba53e52edd8bf15a4e84aa629ea1036a826bc821ebe4dcc94f3", 148},
+        {"blkbrn", "sp/blkbrn/chars.cod",
+         "45682eaac33b191236bf7c6bd8d2a92a31fdeb25f1f46c4eb74f79f0c3d7b7bd", "blkbrn.cod",
+         "b4f3e9c6f13c76fe4115918baa6399164d99674526475ad1b384164000beed56", 100},
+        {"falaise", "sp/falaise/chars.cod",
+         "73ea44244167f29481eb5f00a20e478afe0046fd720d6c83eb35827682590de9", "falaise.cod",
+         "4fe96aeb84f2726c699433c4659fa75a20352e486fb7512411f1f7b97139c8d5", 109},
+        {"stbert", "sp/stbert/chars.cod",
+         "a852ebd7de541822add27e41f175c8be05ec435a5cda1bdce422ead7428bddab", "stbert.cod",
+         "51497d24b375bc8ff4da2c8002eefc1f3f1a09e1c70cc403f8eb8b843051d18a", 165},
+        {"crssrds", "sp/crssrds/chars.cod",
+         "e424405382c4d62c1fcc95063f316412bf4fa00eecae7a89aa67450a5287f5b3", "crssrds.cod",
+         "69c625f86f2197e2b375039ed3898c6f18d432650509f6c3cd0581545614743e", 111},
+    };
     fs::path cache;
-    bool chambois{}, laison{};
     const char* status = "Experimental assets are unavailable. Stock assets are in use.";
 
     bool Matches(const fs::path& path, std::string_view expected)
@@ -80,7 +109,7 @@ namespace
             return false;
         CloseHandle(process.hThread);
         DWORD code{};
-        const auto wait = WaitForSingleObject(process.hProcess, 45000);
+        const auto wait = WaitForSingleObject(process.hProcess, 180000);
         const auto success = wait == WAIT_OBJECT_0 && GetExitCodeProcess(process.hProcess, &code) && code == 0;
         CloseHandle(process.hProcess);
         return success;
@@ -94,7 +123,7 @@ void Prepare(const fs::path& executableDirectory, const fs::path& gameRoot)
     if (!Matches(gameRoot / "sp/chambois/char.cod",
                  "857a2e147032a53ea5a27a9d8cf65fb21059ed1b01d6ae0bae8b2ad9b97f9706"))
         return;
-    auto directory = executableDirectory / "cache" / "brutal-v01-1";
+    auto directory = executableDirectory / "cache" / "brutal-v011-1";
     if (!ValidPayloads(directory))
     {
         std::error_code error;
@@ -107,13 +136,14 @@ void Prepare(const fs::path& executableDirectory, const fs::path& gameRoot)
         }
     }
 
-    chambois = Matches(directory / "chambois.cod",
-                       "d44e729073ef95543f8b3122187f6888cae8c98d9b8ad560a36f1827f32dc408");
-    laison = Matches(gameRoot / "sp/laison/chars.cod",
-                     "c25ae30bef70bbd8567e778c33b3942c8572f1a26a7d430b202eeebda500ad1f")
-          && Matches(directory / "laison.cod",
-                     "1518b39fc095dba53e52edd8bf15a4e84aa629ea1036a826bc821ebe4dcc94f3");
-    if (chambois || laison)
+    bool supported{};
+    for (auto& profile : campaigns)
+    {
+        profile.ready = Matches(gameRoot / profile.stockRelative, profile.stockSha256)
+                     && Matches(directory / profile.generatedName, profile.generatedSha256);
+        supported = supported || profile.ready;
+    }
+    if (supported)
     {
         cache = std::move(directory);
         status = "Experimental assets are ready for supported solo campaign characters.";
@@ -124,13 +154,22 @@ void Prepare(const fs::path& executableDirectory, const fs::path& gameRoot)
 bool Ready() { return !cache.empty(); }
 bool Supports(std::string_view campaign)
 {
-    return (campaign == "chambois" && chambois) || (campaign == "laison" && laison);
+    for (const auto& profile : campaigns)
+        if (profile.ready && campaign == profile.campaign) return true;
+    return false;
+}
+unsigned StockCount(std::string_view campaign)
+{
+    for (const auto& profile : campaigns)
+        if (campaign == profile.campaign) return profile.stockModelCount;
+    return 0;
 }
 fs::path Payload(std::string_view name) { return Ready() ? cache / name : fs::path{}; }
 fs::path Archive(std::string_view relativePath)
 {
-    if (chambois && relativePath == "sp/chambois/char.cod") return cache / "chambois.cod";
-    if (laison && relativePath == "sp/laison/chars.cod") return cache / "laison.cod";
+    for (const auto& profile : campaigns)
+        if (profile.ready && relativePath == profile.stockRelative)
+            return cache / profile.generatedName;
     return {};
 }
 const char* Status() { return status; }

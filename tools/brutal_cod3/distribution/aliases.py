@@ -13,18 +13,81 @@ import kapf
 import repack
 
 
+# Profile fields:
+#   lod_banks: {lod: (body_bank, head_bank)}
+#   registries: ((bank, kind), ...) kind 0 = bundle/XMPI registry,
+#               1 = model registry, 2 = IIBS (looked up by APKF type tag;
+#               pool names truncate to 27 chars so extensions are unreliable)
+#   moves: (("bundle", lod, kind, home) | ("file", bank, name, home) |
+#           ("registry", bank, home), ...) complete connected groups moved
+#           to the home bank to free space in a nearly-full touched bank
+#   iibs_counts: optional exact stock (MESH, MESHFILE) category counts
+REGISTRY_TAGS = {0: 0x08B92B39, 1: 0x0043AA29, 2: 0x00000DEB}
 PROFILES = {
     "chambois": {
         "hash": "857a2e147032a53ea5a27a9d8cf65fb21059ed1b01d6ae0bae8b2ad9b97f9706",
         "blocks": (5, 7, 8, 9),
-        "lods": ((2, 7), (3, 8), (4, 9)),
-        "registries": ((5, ".xmpb"), (7, ".xmbb"), (7, ".xenon.i")),
+        "lod_banks": {2: (7, 7), 3: (8, 8), 4: (9, 9)},
+        "registries": ((5, 0), (7, 1), (7, 2)),
+        "moves": (("bundle", 3, "body", 9), ("bundle", 3, "head", 9),
+                  ("bundle", 2, "head", 9),
+                  ("file", 7, "c_dixon_s_ng_lod3.xemesh", 9)),
     },
     "laison": {
         "hash": "c25ae30bef70bbd8567e778c33b3942c8572f1a26a7d430b202eeebda500ad1f",
         "blocks": (3, 5, 7, 10, 12),
-        "lods": ((2, 10), (3, 12), (4, 12)),
-        "registries": ((7, ".ng.x"), (3, ".ng.x"), (5, ".xeno")),
+        "lod_banks": {2: (10, 10), 3: (12, 12), 4: (12, 12)},
+        "registries": ((7, 0), (3, 1), (5, 2)),
+        "moves": (("bundle", 2, "head", 12), ("registry", 3, 10)),
+        "iibs_counts": (148, 76),
+    },
+    "blkbrn": {
+        "hash": "45682eaac33b191236bf7c6bd8d2a92a31fdeb25f1f46c4eb74f79f0c3d7b7bd",
+        "blocks": (0, 1, 2, 3, 4, 5),
+        "lod_banks": {2: (3, 3), 3: (4, 4), 4: (4, 4)},
+        "registries": ((2, 0), (1, 1), (0, 2)),
+        "moves": (("bundle", 2, "body", 5),
+                  ("bundle", 4, "head", 3), ("bundle", 4, "body", 3),
+                  ("registry", 1, 5),
+                  ("file", 0, "c_pnzgren_ng_body_text", 5),
+                  ("file", 0, "c_uspriv_ng_body_text", 5),
+                  ("file", 0, "c_pnzgren_ng_head_text", 5),
+                  ("file", 0, "3 - default.bazooka_project", 5),
+                  ("file", 2, "c_helmet_sk", 5)),
+        "iibs_counts": (100, 59),
+    },
+    "falaise": {
+        "hash": "73ea44244167f29481eb5f00a20e478afe0046fd720d6c83eb35827682590de9",
+        "blocks": (6, 7, 8, 9, 10),
+        "lod_banks": {2: (9, 9), 3: (9, 10), 4: (10, 10)},
+        "registries": ((6, 0), (7, 1), (8, 2)),
+        "moves": (("bundle", 2, "head", 10), ("bundle", 3, "body", 10),
+                  ("bundle", 4, "head", 9),
+                  ("registry", 7, 10),
+                  ("file", 6, "c_helmet_sk_lod", 10)),
+        "iibs_counts": (109, 67),
+    },
+    "stbert": {
+        "hash": "a852ebd7de541822add27e41f175c8be05ec435a5cda1bdce422ead7428bddab",
+        "blocks": (0, 3, 5, 8, 10, 11),
+        "lod_banks": {2: (8, 8), 3: (10, 10), 4: (10, 5)},
+        "registries": ((5, 0), (0, 1), (3, 2)),
+        "moves": (("bundle", 3, "head", 11),
+                  ("bundle", 4, "head", 11), ("registry", 0, 11),
+                  ("bundle", 2, "head", 11),
+                  ("file", 10, "w_ge_scope_s", 11)),
+        "iibs_counts": (165, 79),
+    },
+    "crssrds": {
+        "hash": "e424405382c4d62c1fcc95063f316412bf4fa00eecae7a89aa67450a5287f5b3",
+        "blocks": (5, 6, 9, 10, 11),
+        "lod_banks": {2: (9, 9), 3: (10, 10), 4: (11, 11)},
+        "registries": ((6, 0), (5, 1), (5, 2)),
+        "moves": (("bundle", 2, "body", 11), ("bundle", 3, "body", 11),
+                  ("bundle", 3, "head", 11),
+                  ("file", 5, "c_uspriv_x_ng_lod2_body.c_u", 11),
+                  ("file", 5, "c_pnzgren_ng_lod3_helm2.c_p", 11)),
+        "iibs_counts": (111, 71),
     },
 }
 HEAD = "c_pnzgren1_lod2_multi4_1_head"
@@ -318,50 +381,59 @@ def build(stock, output, campaign):
     touched = profile["blocks"]
     sources = {i: repack.Source(i, section["blocks"][i]) for i in touched}
     modified = sources
-    bundle_names, clones, move, inventory = {}, {}, set(), []
+    bundle_names, clones, inventory = {}, {}, []
+    move = {}
     material_names = {}
-    for lod, i in profile["lods"]:
+    bundles = {}
+    for lod, (body_bank, head_bank) in profile["lod_banks"].items():
+      for kind, prefix, i in (("body", "b", body_bank), ("head", "h", head_bank)):
         src = sources[i]
-        for kind, prefix in (("body", "b"), ("head", "h")):
-            stock_bundle = f"c_pnzgren_ng_Lod{lod}_{kind}_1"
-            bundle = next(j for j, f in enumerate(src.p.files)
-                          if f["name"] == (stock_bundle.lower() + ".xemesh")[:27])
-            mesh, = [j for j in src.links[bundle]
-                     if src.p.types[src.p.files[j]["type"]]["tag"] == 0x4853454D]
-            new_bundle = f"brutal_pnz_{prefix}{lod}"
-            new_mesh = f"br_mesh_{prefix}{lod}.{new_bundle}"
-            bundle_names[stock_bundle] = new_bundle
-            for j in (bundle, mesh):
-                clones[(i, j)] = (new_mesh, new_bundle, mesh)
-            # A directory-dispatched MLTI initializes each listed MAT in place.
-            # Reuse of a stock MAT would pass an already resolved shader as a name.
-            for dependency in sorted(src.links[bundle] | src.links[mesh]):
-                dependency_type = src.p.types[src.p.files[dependency]["type"]]["name"]
-                if dependency_type != "MAT":
-                    continue
-                key = (i, dependency)
-                if key in material_names:
-                    raise ValueError(f"{key}: material is shared between alias dispatch lists")
-                material_names[key] = f"f1_{prefix}{lod}_mat_{dependency}"
-            if (campaign == "chambois" and (i == 8 or (i == 7 and kind == "head"))) or (campaign == "laison" and i == 10 and kind == "head"):
-                move.update((i, j) for j in connected(src, [bundle]))
-            inventory.append({"lod": lod, "slot": kind, "stock_bundle": stock_bundle,
-                              "damaged_bundle": new_bundle, "damaged_mesh": new_mesh})
-    if campaign == "chambois":
-        # Move the complete LOD3 Dixon group together to free a bank page.
-        dixon, = [j for j, f in enumerate(sources[7].p.files)
-                  if f["name"] == "c_dixon_s_ng_lod3.xemesh"]
-        move.update((7, j) for j in connected(sources[7], [dixon]))
+        stock_bundle = f"c_pnzgren_ng_Lod{lod}_{kind}_1"
+        bundle = next(j for j, f in enumerate(src.p.files)
+                      if f["name"] == (stock_bundle.lower() + ".xemesh")[:27])
+        mesh, = [j for j in src.links[bundle]
+                 if src.p.types[src.p.files[j]["type"]]["tag"] == 0x4853454D]
+        new_bundle = f"brutal_pnz_{prefix}{lod}"
+        new_mesh = f"br_mesh_{prefix}{lod}.{new_bundle}"
+        bundle_names[stock_bundle] = new_bundle
+        bundles[(lod, kind)] = (i, bundle)
+        for j in (bundle, mesh):
+            clones[(i, j)] = (new_mesh, new_bundle, mesh)
+        # A directory-dispatched MLTI initializes each listed MAT in place.
+        # Reuse of a stock MAT would pass an already resolved shader as a name.
+        for dependency in sorted(src.links[bundle] | src.links[mesh]):
+            dependency_type = src.p.types[src.p.files[dependency]["type"]]["name"]
+            if dependency_type != "MAT":
+                continue
+            key = (i, dependency)
+            if key in material_names:
+                raise ValueError(f"{key}: material is shared between alias dispatch lists")
+            material_names[key] = f"f1_{prefix}{lod}_mat_{dependency}"
+        inventory.append({"lod": lod, "slot": kind, "stock_bundle": stock_bundle,
+                          "damaged_bundle": new_bundle, "damaged_mesh": new_mesh})
+    for spec in profile.get("moves", ()):
+        if spec[0] == "bundle":
+            _, lod, kind, home = spec
+            i, bundle = bundles[(lod, kind)]
+            group = connected(sources[i], [bundle])
+            for key in group:
+                move[(i, key)] = home
+        elif spec[0] == "file":
+            _, i, name, home = spec
+            index, = [j for j, f in enumerate(sources[i].p.files) if f["name"] == name]
+            for key in connected(sources[i], [index]):
+                move[(i, key)] = home
 
     replacements = {}
-    for registry_kind, (i, extension) in enumerate(profile["registries"]):
+    for registry_kind, (i, kind_tag) in enumerate(profile["registries"]):
         src = sources[i]
-        index, = [j for j, f in enumerate(src.p.files) if f["name"].endswith(extension)]
+        index, = [j for j, f in enumerate(src.p.files)
+                  if src.p.types[f["type"]]["tag"] == REGISTRY_TAGS[kind_tag]]
         data = src.parts["files"][index]["cpu"]
         if registry_kind == 2:
             categories, bits = iibs.read(data)
-            if campaign == "laison" and (len(categories["MESH"]), len(categories["MESHFILE"])) != (148, 76):
-                raise ValueError("Incompatible Laison registry counts")
+            if "iibs_counts" in profile and (len(categories["MESH"]), len(categories["MESHFILE"])) != profile["iibs_counts"]:
+                raise ValueError(f"Incompatible {campaign} registry counts")
             categories["MESHFILE"].extend(bundle_names.values())
             categories["MESH"].extend(item["damaged_mesh"] for item in inventory)
             # Stock objects may hold numeric IIBS identities. Preserve stock name-list
@@ -375,20 +447,18 @@ def build(stock, output, campaign):
             mesh_names = {item["stock_bundle"]: item["damaged_mesh"] for item in inventory} if registry_kind == 0 else None
             updated = extend_registry(data, aliases, bundle_names, mesh_names=mesh_names)
         replacements[(i, index)] = updated
-    move_to_ten = set()
-    if campaign == "laison":
-        for i, index in replacements:
-            if i == 3:
-                move_to_ten.update((i, j) for j in connected(sources[i], [index]))
+    for spec in profile.get("moves", ()):
+        if spec[0] == "registry":
+            _, bank, home = spec
+            for i, index in replacements:
+                if i == bank:
+                    for key in connected(sources[i], [index]):
+                        move[(i, key)] = home
 
     plans = defaultdict(list)
     for i, src in sources.items():
         for j in range(len(src.p.files)):
-            home = i
-            if (i, j) in move:
-                home = 9 if campaign == "chambois" else 12
-            if (i, j) in move_to_ten:
-                home = 10
+            home = move.get((i, j), i)
             plans[home].append((i, j, False))
             if (i, j) in clones or (i, j) in material_names:
                 plans[home].append((i, j, True))

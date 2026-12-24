@@ -347,7 +347,7 @@
         if (!entity) return;
         const auto tree=ReadWord(base,entity+552);
         const auto hp=int32_t(ReadWord(base,entity+776));
-        const bool skinned=(inChambois || inPrivateLaison) && LocalSurfaces().valid && (base[entity]==11 || base[entity]==13)
+        const bool skinned=inSupportedMap && LocalSurfaces().valid && (base[entity]==11 || base[entity]==13)
             && Phase2FSupported(base,entity)
             && OwnsTree(base,entity,hit.handle,tree);
         if ((!diagnostic && hp>=hit.health) || (!skinned && hp<=0)) return;

@@ -38,7 +38,7 @@ bool GameplayShotgun(const uint8_t* base, uint32_t weapon)
 void ObserveGameplayDeath(const PPCContext& ctx, const uint8_t* base)
 {
     if (!phase3aEnabled || phase3aStopped || renderLocalFailed.load() ||
-        (!inPrivateLaison && !inChambois) || Coop::GetMode() != Coop::Mode::Off || ctx.lr != 0x82562F98)
+        !inSupportedMap || Coop::GetMode() != Coop::Mode::Off || ctx.lr != 0x82562F98)
         return;
 
     const auto entity = ctx.r3.u32;
