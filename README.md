@@ -2,7 +2,7 @@
 
 ## LATEST UPDATE: DISMEMBERMENT ADDED!
 
-**BRUTAL COD3 V0.1 Experimental is here. More dismemberment updates and expanded campaign compatibility are in development.**
+**BRUTAL COD3 V0.1.1 Tier A is here. Dismemberment and character blood decals now support six campaign maps in the standard build.**
 
 **Call of Duty 3 (Xbox 360) on PC, with the fixes and improvements I want.**
 
@@ -94,28 +94,39 @@ Torso bullet hits on the supported Panzergrenadier jacket leave surface-conformi
 
 These settings are independent of world blood decals and dismemberment.
 
-## BRUTAL COD3 V0.1 Experimental
+## BRUTAL COD3 V0.1.1 — Tier A
 
-**Expanded campaign compatibility is currently in development.**
-
-Included in the standard single-player build. Required assets are generated automatically from your own game files.
+**V0.1.1 Tier A expands campaign compatibility from the original Chambois/Laison pair to six maps.** It is included in the standard single-player build. Required assets are generated automatically from your own game files.
 
 ### Features
 - **Enemy dismemberment:** head, arms and legs.
 - **Character blood decals and enemy wounds.**
+- Per-campaign asset profiles and stock-asset fallback if custom asset preparation is unavailable or fails.
 
 Enable these separately under **F11 → Gameplay → Blood & Gore**. Both are off by default.
 
-### Current limitations
-- Dismemberment currently supports Panzergrenadiers in Chambois and Laison.
-- One dismembered corpse at a time.
-- Explosion deaths tested in QA; shotgun activation, full LOD coverage and standard-build gameplay rendering still need verification.
+### Confirmed map compatibility (standard build)
 
-### Planned for V0.2
-- Detached limb physics.
-- Bloody stumps.
-- Blood trails.
-- More compatibility
+| Campaign map | Status |
+| --- | --- |
+| `chambois` | Supported (V0.1 baseline) |
+| `laison` | Supported (V0.1 baseline; archive regression-verified) |
+| `blkbrn` | Supported (V0.1.1 Tier A) |
+| `falaise` | Supported (V0.1.1 Tier A) |
+| `stbert` | Supported (V0.1.1 Tier A) |
+| `crssrds` | Supported (V0.1.1 Tier A) |
+
+The six supported maps use the verified Panzergrenadier geometry/slot profile. The helper generates the campaign-specific archives and payloads locally, and the runtime selects them by campaign profile.
+
+### Current limitations
+- Dismemberment remains limited to the supported Panzergrenadier family and the six maps listed above. Other enemy families and unverified actor-to-model bindings are not included.
+- One dismembered corpse at a time. Multi-corpse support is deferred to V0.1.2.
+- Standard-build scripted QA does not yet capture substituted-draw rendering. That path was validated earlier through the private QA path; broader automated gameplay-rendering coverage remains outstanding.
+- Explosion-death QA is the current activation path. Other activation scenarios and full LOD coverage remain areas for further verification.
+
+### Planned follow-up
+- Additional enemy families and campaign maps, after geometry, skeleton, and actor bindings are verified.
+- Detached limb physics, bloody stumps, and blood trails remain future work; they are not part of V0.1.1.
 
 Technical details: [dismemberment](tools/brutal_cod3/phase4c2/README.md) and [decals](tools/brutal_cod3/phase4c3final/README.md).
 
