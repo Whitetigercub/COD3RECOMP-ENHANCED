@@ -1,5 +1,8 @@
 # <img src="cod3recomplogo3.png" alt="COD3RECOMP-ENHANCED logo" width="600">
 
+## LATEST UPDATE: DISMEMBERMENT ADDED!
+
+**BRUTAL COD3 V0.1 Experimental is here. More dismemberment updates and expanded campaign compatibility are in development.**
 
 **Call of Duty 3 (Xbox 360) on PC, with the fixes and improvements I want.**
 
@@ -12,7 +15,7 @@ If you want the technical write-up, [here's the formal README](docs/README-FORMA
 ## ADDED CHANGES
 
 - Added **Make Soldiers More Jolly**: optional Santa hats for supported soldiers in singleplayer and multiplayer, with custom 3D models and textures. Available through F11, off by default. *Increases festive spirit. Does not improve morale.*
-- Added **[BRUTAL COD3 V0.1 Experimental](#brutal-cod3-v01-experimental)** to the standard single-player build: experimental enemy dismemberment (**disabled by default**, opt in via F11 → Gameplay → Blood & Gore → Dismemberment (Experimental)), unified Character Blood Decals / Enemy Wounds, and automatic local asset preparation from your own game files on first setup - no separate experimental executable, QA launcher, or manual asset conversion. See the BRUTAL COD3 section below for what is implemented in V0.1, what is still experimental, and what is planned for V0.2.
+- Added **enemy dismemberment** inspired by World at War, and character blood decals with [**BRUTAL COD3 V0.1 Experimental**](#brutal-cod3-v01-experimental). Dismemberment is off by default. F11 → Gameplay → Blood & Gore.
 - Added **customizable blood** with presets, directional spray, enhanced bloodstains, and optional Character Blood Decals. F11 → Gameplay → Blood & Gore.
 - Added **modern COD-style hitmarkers**, with sound and customization. F11 - Gameplay.
 - Added **damage-only camera flinch reduction**, reducing camera kick from taking damage. F11 - Gameplay.
@@ -93,32 +96,28 @@ These settings are independent of world blood decals and dismemberment.
 
 ## BRUTAL COD3 V0.1 Experimental
 
-**BRUTAL COD3 V0.1 Experimental is included in the standard public build.** Launch the standard **CoD3.exe** - there is no separate experimental executable and no private QA launcher to download or run. All BRUTAL features below are reached through the existing F11 settings.
+**Expanded campaign compatibility is currently in development.**
 
-### Automatic local asset preparation
+Included in the standard single-player build. Required assets are generated automatically from your own game files.
 
-Launch the standard **CoD3.exe** and select your Xbox 360 disc image or extracted game folder using the [normal setup workflow](#building-this-thing-windows). On first setup, the game runs its bundled asset helper automatically. No manual asset preparation and no Python install are needed on the player side.
+### Features
+- **Enemy dismemberment:** head, arms and legs.
+- **Character blood decals and enemy wounds.**
 
-The helper generates everything BRUTAL needs **locally from your own game files**: the five geometry variants, the skinned decal data, and compatible copies of the Chambois and Laison character archives, written under `cache/brutal-v01-1` beside the executable. Your source archives remain untouched, generated data is reused on subsequent launches, and **no proprietary game assets are distributed with this project** - they are created on your machine from your disc/folder. If the helper is missing, fails, or a compatible archive is unavailable, the affected campaign safely falls back to stock assets and normal rendering.
+Enable these separately under **F11 → Gameplay → Blood & Gore**. Both are off by default.
 
-### Implemented in V0.1 Experimental
+### Current limitations
+- Dismemberment currently supports Panzergrenadiers in Chambois and Laison.
+- One dismembered corpse at a time.
+- Explosion deaths tested in QA; shotgun activation, full LOD coverage and standard-build gameplay rendering still need verification.
 
-- **Experimental enemy dismemberment (disabled by default).** Open **F11 → Gameplay → Blood & Gore → Dismemberment (Experimental)** to opt in; it defaults to **Off** and existing profiles keep it off. When enabled, a qualifying lethal event can remove one of five regions - head, left arm, right arm, left leg, right leg - from a supported enemy corpse, rendered through the native ragdoll/corpse draw. Native ragdoll and a compatible stabilized corpse draw are required; pose and ownership safety checks keep stock rendering whenever a replacement would be unsafe.
-- **Character Blood Decals and Enemy Wounds.** The unified **Character Blood Decals** toggle (same F11 panel, own toggle, defaults **Off**) drives both the surface-conforming torso decals on the supported Panzergrenadier jacket and the original bone-following Enemy Wounds path on other living enemies (cleared on death). Existing profiles still load the legacy `enemy_wounds` key and save as `character_blood_decals`. Size (default 1.0x, 0.5x-3.0x), lifetime (default 0, 0-600 seconds), per-character limit (default 5, 1-16) and global limit (default 60, 1-60) are unchanged - see [Character Blood Decals](#character-blood-decals-campaign) above. These settings are independent of the gore presets and of dismemberment.
-- **Current compatibility.** Supported characters: the previously validated Panzergrenadier body and head combination, in compatible Chambois and Laison solo-campaign archives. Other characters, co-op, and multiplayer keep their usual stock appearance and rendering.
+### Planned for V0.2
+- Detached limb physics.
+- Bloody stumps.
+- Blood trails.
+- More compatibility
 
-### Known experimental limitations (V0.1)
-
-- Validation so far: native Test Lab runs rendered all five variants at LOD2 after explosive deaths. The shotgun classifier is present, but end-to-end shotgun activation remains unverified.
-- Full visual coverage across all three LODs and all five variants remains open work.
-- The experimental renderer substitutes **one corpse at a time**; additional qualifying deaths keep stock rendering until that corpse is retired.
-- Only the supported Panzergrenadier in compatible Chambois/Laison archives is covered; everything else intentionally stays stock.
-
-See the [gameplay checkpoint](tools/brutal_cod3/phase4c2/README.md) and [decal checkpoint](tools/brutal_cod3/phase4c3final/README.md) for the baseline evidence.
-
-### Planned for V0.2 (not implemented in V0.1)
-
-The following are **planned, not shipped in V0.1**: detached-limb physics, bloody stumps at the removal site, and blood trails. Do not expect them in this build; they are deferred to V0.2.
+Technical details: [dismemberment](tools/brutal_cod3/phase4c2/README.md) and [decals](tools/brutal_cod3/phase4c3final/README.md).
 
 ## Campaign movement and controls
 
