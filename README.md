@@ -202,6 +202,13 @@ Claude's read-only feasibility audit found existing host-side soldier spawning, 
 
 You'll need your **own Xbox 360 game dump**, not files from this repo. The Windows build needs **CMake 3.20+**, **Ninja**, **Clang**, **Python 3.11+**, and **Visual Studio Build Tools / Windows SDK**. Clang is required for the hosted toolchain and the runtime compile path.
 
+Fresh-clone prerequisite: initialize the XenonRecomp submodule and apply this repo's enhanced patch to it before building the tools — the generated recompiled code calls helpers (`PPCHalfToFloat`, `PPCFloatToHalf`, `simde_mm_vctuxs`) that exist only in the patched `XenonUtils/ppc_context.h`, so an unpatched submodule fails compilation of the generated `ppc_recomp.*.cpp` files:
+
+```powershell
+git submodule update --init
+git -C tools/XenonRecomp apply ../../tools/patches/XenonRecomp-enhanced.patch
+```
+
 Put your own `default.xex` in `CoD3RecompLib/private/default.xex`. From the repo root, run:
 
 ```powershell
