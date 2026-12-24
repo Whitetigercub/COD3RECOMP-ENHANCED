@@ -98,7 +98,9 @@ These settings are independent of world blood decals and dismemberment.
 
 **BRUTAL COD3 brings enemy dismemberment and character blood decals to seven campaign missions.**
 
-Dismemberment can remove enemy heads, arms, and legs. Character Blood Decals add visible bullet wounds to supported enemies. Both options are available separately under **F11 → Gameplay → Blood & Gore**, and are off by default.
+Dismemberment can remove enemy heads, arms, and legs. 
+Character Blood Decals add visible bullet wounds to supported enemies. 
+Both options are available separately under **F11 → Gameplay → Blood & Gore**, and are off by default.
 
 ### Supported campaign missions
 
@@ -114,11 +116,14 @@ Dismemberment can remove enemy heads, arms, and legs. Character Blood Decals add
 
 ### Current limitations
 
-Dismemberment is currently limited to **ONE specific group of German soldiers**, the **Panzergranadier** on the missions listed above. Other enemy types and missions are not supported yet. Only **ONE** dismembered corpse can appear at a time.
+Dismemberment is currently limited to **ONE specific group of German soldiers**, the **Panzergranadier** on the missions listed above. 
+Other enemy types and missions are not supported yet. 
+Only **ONE** dismembered corpse can appear at a time.
 
 ### What's planned
 
-Future updates may expand support to more enemy types and campaign missions. Detached-limb physics, bloody stumps, and blood trails are not included yet.
+Future updates may expand support to more enemy types and campaign missions. 
+Detached-limb physics, bloody stumps, and blood trails are not included yet.
 
 ## Campaign movement and controls
 
