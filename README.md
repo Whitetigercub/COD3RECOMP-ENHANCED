@@ -120,7 +120,7 @@ Enable these separately under **F11 → Gameplay → Blood & Gore**. Both are of
 The six Tier A maps use the verified shared Panzergrenadier geometry/slot profile. `mace2` uses its own head/outfit payloads because its head meshes differ, while its skeleton and body/trim geometry were verified against the Chambois profile. Its archive uses a scoped bank-growth profile, verified to load in-game. The helper generates campaign-specific archives and payloads locally, and the runtime selects them by campaign profile.
 
 ### Current limitations
-- Dismemberment remains limited to the supported Panzergrenadier family and the six maps listed above. Other enemy families and unverified actor-to-model bindings are not included.
+- Dismemberment remains limited to the supported Panzergrenadier family and the seven maps listed above. Other enemy families and unverified actor-to-model bindings are not included.
 - One dismembered corpse at a time. Multi-corpse support is deferred to V0.1.2.
 - Standard-build scripted QA does not yet capture substituted-draw rendering. That path was validated earlier through the private QA path; broader automated gameplay-rendering coverage remains outstanding.
 - Explosion-death QA is the current activation path. Other activation scenarios and full LOD coverage remain areas for further verification.
