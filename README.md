@@ -2,7 +2,7 @@
 
 ## LATEST UPDATE: DISMEMBERMENT ADDED!
 
-**BRUTAL COD3 V0.1.1 Tier A is here. Dismemberment and character blood decals now support six campaign maps in the standard build.**
+**BRUTAL COD3 V0.1.1 is here. Dismemberment and character blood decals now support seven campaign maps in the standard build.**
 
 **Call of Duty 3 (Xbox 360) on PC, with the fixes and improvements I want.**
 
@@ -94,9 +94,9 @@ Torso bullet hits on the supported Panzergrenadier jacket leave surface-conformi
 
 These settings are independent of world blood decals and dismemberment.
 
-## BRUTAL COD3 V0.1.1 — Tier A
+## BRUTAL COD3 V0.1.1
 
-**V0.1.1 Tier A expands campaign compatibility from the original Chambois/Laison pair to six maps.** It is included in the standard single-player build. Required assets are generated automatically from your own game files.
+**V0.1.1 expands campaign compatibility from the original Chambois/Laison pair to seven maps across Tier A and Tier B.** It is included in the standard single-player build. Required assets are generated automatically from your own game files.
 
 ### Features
 - **Enemy dismemberment:** head, arms and legs.
@@ -115,8 +115,9 @@ Enable these separately under **F11 → Gameplay → Blood & Gore**. Both are of
 | `falaise` | Supported (V0.1.1 Tier A) |
 | `stbert` | Supported (V0.1.1 Tier A) |
 | `crssrds` | Supported (V0.1.1 Tier A) |
+| `mace2` | Supported (V0.1.1 Tier B; own-outfit payloads) |
 
-The six supported maps use the verified Panzergrenadier geometry/slot profile. The helper generates the campaign-specific archives and payloads locally, and the runtime selects them by campaign profile.
+The six Tier A maps use the verified shared Panzergrenadier geometry/slot profile. `mace2` uses its own head/outfit payloads because its head meshes differ, while its skeleton and body/trim geometry were verified against the Chambois profile. Its archive uses a scoped bank-growth profile, verified to load in-game. The helper generates campaign-specific archives and payloads locally, and the runtime selects them by campaign profile.
 
 ### Current limitations
 - Dismemberment remains limited to the supported Panzergrenadier family and the six maps listed above. Other enemy families and unverified actor-to-model bindings are not included.
