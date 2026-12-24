@@ -104,15 +104,24 @@ These settings are independent of world blood decals and dismemberment.
 
 ### Supported campaign missions
 
-| Mission | Dismemberment |
+The table covers **all 14 campaign missions**. Missions marked **Not yet** are not currently supported by BRUTAL COD3.
+
+| Campaign mission | Dismemberment |
 | --- | --- |
-| Chambois | Yes |
-| Laison | Yes |
-| Black Bess | Yes |
-| The Mace | Yes |
-| The Falaise Road | Yes |
+| Saint-Lô | Not yet |
+| The Island | Not yet |
+| Night Drop | Not yet |
+| Mayenne Bridge | Not yet |
+| Falaise Road (The Falaise Road) | Yes |
+| Fuel Plant | Not yet |
+| The Black Baron (Black Bess) | Yes |
 | The Forest | Yes |
-| Crossroads | Yes |
+| Laison River (Laison) | Yes |
+| The Crossroads (Crossroads) | Yes |
+| Hostage! | Not yet |
+| The Corridor of Death | Not yet |
+| The Mace | Yes |
+| Chambois | Yes |
 
 ### Current limitations
 
