@@ -114,7 +114,7 @@ Dismemberment can remove enemy heads, arms, and legs. Character Blood Decals add
 
 ### Current limitations
 
-Dismemberment is currently limited to one specific group of German soldiers on the missions listed above. Other enemy types and missions are not supported yet. Only one dismembered corpse can appear at a time.
+Dismemberment is currently limited to **ONE specific group of German soldiers**, the **Panzergranadier** on the missions listed above. Other enemy types and missions are not supported yet. Only **ONE** dismembered corpse can appear at a time.
 
 ### What's planned
 
