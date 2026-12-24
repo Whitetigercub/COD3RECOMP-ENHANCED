@@ -9,7 +9,8 @@ import numpy as np
 from native import Body, apkf, digest, kapf, target, xemesh
 from companion import HEAD
 source=w/"phase3h/compatibility/game/sp/chambois/char.cod"
-def outfit(archive=source):
+def outfit(archive=source, heads=None):
+    heads = HEAD if heads is None else heads
     a=kapf.Archive(archive)
     with a.f:
         entries={}
@@ -23,7 +24,7 @@ def outfit(archive=source):
         for lod in (2,3,4):
             for part,prefix in {
                 "body":f"c_pnzgren_ng_body1_lod{lod}.",
-                "head":HEAD[lod],
+                "head":heads[lod],
                 "gear":f"c_pnzgren_ng_gear3_lod{lod}.",
                 "helmet":f"c_pnzgren_ng_helm1_lod{lod}."}.items():
                 name,=[k for k in entries if k.startswith(prefix)]

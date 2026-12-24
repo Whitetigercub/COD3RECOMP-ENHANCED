@@ -24,6 +24,13 @@ namespace
         {"phase4-right-leg.bin", "6e6078aef094302cbc5de6d669af595abc4cc68cc7a374f46c2b0843d5074688"},
         {"character-decals.bin", "bb2097eb727b014858b176932d2966160576da2de32bdea5b33345418a8d0306"},
     };
+    constexpr ExpectedFile mace2Payloads[]{
+        {"phase4-mace2-head.bin", "bb1835548c33326bb0e0f761070424fb867bf411fd0487bf89cf269f13756679"},
+        {"phase4-mace2-left-arm.bin", "7e2f22a6da2adaf92c5438b6ce9ba6e716a3a57b3cc936fce09d2f56f6a8de4a"},
+        {"phase4-mace2-left-leg.bin", "cc0591e190ecfbb837dc1161f8af1682d6ca15db2ab7d0cc56344f672cb126d0"},
+        {"phase4-mace2-right-arm.bin", "d3b0bcdfe6b8033192f0c5cac451065cdfd4c2e9a47562fd66d33071ae416243"},
+        {"phase4-mace2-right-leg.bin", "dd8ce259f5afd20cf958f3e17952439422fd16bc1f31f8d569a7ed6096f83046"},
+    };
     struct CampaignProfile
     {
         const char* campaign;
@@ -32,29 +39,34 @@ namespace
         const char* generatedName;
         const char* generatedSha256;
         unsigned stockModelCount;
+        const char* payloadPrefix;
         bool ready{};
     };
     CampaignProfile campaigns[]{
         {"chambois", "sp/chambois/char.cod",
          "857a2e147032a53ea5a27a9d8cf65fb21059ed1b01d6ae0bae8b2ad9b97f9706", "chambois.cod",
-         "d44e729073ef95543f8b3122187f6888cae8c98d9b8ad560a36f1827f32dc408", 90},
+         "d44e729073ef95543f8b3122187f6888cae8c98d9b8ad560a36f1827f32dc408", 90, "phase4-"},
         {"laison", "sp/laison/chars.cod",
          "c25ae30bef70bbd8567e778c33b3942c8572f1a26a7d430b202eeebda500ad1f", "laison.cod",
-         "1518b39fc095dba53e52edd8bf15a4e84aa629ea1036a826bc821ebe4dcc94f3", 148},
+         "1518b39fc095dba53e52edd8bf15a4e84aa629ea1036a826bc821ebe4dcc94f3", 148, "phase4-"},
         {"blkbrn", "sp/blkbrn/chars.cod",
          "45682eaac33b191236bf7c6bd8d2a92a31fdeb25f1f46c4eb74f79f0c3d7b7bd", "blkbrn.cod",
-         "b4f3e9c6f13c76fe4115918baa6399164d99674526475ad1b384164000beed56", 100},
+         "b4f3e9c6f13c76fe4115918baa6399164d99674526475ad1b384164000beed56", 100, "phase4-"},
         {"falaise", "sp/falaise/chars.cod",
          "73ea44244167f29481eb5f00a20e478afe0046fd720d6c83eb35827682590de9", "falaise.cod",
-         "4fe96aeb84f2726c699433c4659fa75a20352e486fb7512411f1f7b97139c8d5", 109},
+         "4fe96aeb84f2726c699433c4659fa75a20352e486fb7512411f1f7b97139c8d5", 109, "phase4-"},
         {"stbert", "sp/stbert/chars.cod",
          "a852ebd7de541822add27e41f175c8be05ec435a5cda1bdce422ead7428bddab", "stbert.cod",
-         "51497d24b375bc8ff4da2c8002eefc1f3f1a09e1c70cc403f8eb8b843051d18a", 165},
+         "51497d24b375bc8ff4da2c8002eefc1f3f1a09e1c70cc403f8eb8b843051d18a", 165, "phase4-"},
         {"crssrds", "sp/crssrds/chars.cod",
          "e424405382c4d62c1fcc95063f316412bf4fa00eecae7a89aa67450a5287f5b3", "crssrds.cod",
-         "69c625f86f2197e2b375039ed3898c6f18d432650509f6c3cd0581545614743e", 111},
+         "69c625f86f2197e2b375039ed3898c6f18d432650509f6c3cd0581545614743e", 111, "phase4-"},
+        {"mace2", "sp/mace2/chars.cod",
+         "1ba1e7fc0bdea66960d413f23ab0cb3abea3b895d550e0324e24e3e925275e79", "mace2.cod",
+         "0ba730f87b0f494780bde72f714ae49f9e456d99b75a18f97d256fc5b1f519fe", 95, "phase4-mace2-"},
     };
     fs::path cache;
+    std::string currentCampaign;
     const char* status = "Experimental assets are unavailable. Stock assets are in use.";
 
     bool Matches(const fs::path& path, std::string_view expected)
@@ -92,6 +104,13 @@ namespace
         return true;
     }
 
+    bool ValidMace2Payloads(const fs::path& directory)
+    {
+        for (const auto& file : mace2Payloads)
+            if (!Matches(directory / file.name, file.sha256)) return false;
+        return true;
+    }
+
     bool RunHelper(const fs::path& exeDirectory, const fs::path& gameRoot, const fs::path& destination)
     {
         // These are Windows file paths, which cannot contain double quotes. The
@@ -123,8 +142,10 @@ void Prepare(const fs::path& executableDirectory, const fs::path& gameRoot)
     if (!Matches(gameRoot / "sp/chambois/char.cod",
                  "857a2e147032a53ea5a27a9d8cf65fb21059ed1b01d6ae0bae8b2ad9b97f9706"))
         return;
-    auto directory = executableDirectory / "cache" / "brutal-v011-1";
-    if (!ValidPayloads(directory))
+    auto directory = executableDirectory / "cache" / "brutal-v011-2";
+    const bool mace2Stock = Matches(gameRoot / "sp/mace2/chars.cod",
+                                    "1ba1e7fc0bdea66960d413f23ab0cb3abea3b895d550e0324e24e3e925275e79");
+    if (!ValidPayloads(directory) || (mace2Stock && !ValidMace2Payloads(directory)))
     {
         std::error_code error;
         if (fs::exists(directory, error))
@@ -136,11 +157,13 @@ void Prepare(const fs::path& executableDirectory, const fs::path& gameRoot)
         }
     }
 
+    const bool mace2PayloadsValid = ValidMace2Payloads(directory);
     bool supported{};
     for (auto& profile : campaigns)
     {
         profile.ready = Matches(gameRoot / profile.stockRelative, profile.stockSha256)
-                     && Matches(directory / profile.generatedName, profile.generatedSha256);
+                     && Matches(directory / profile.generatedName, profile.generatedSha256)
+                     && (std::string_view(profile.payloadPrefix) == "phase4-" || mace2PayloadsValid);
         supported = supported || profile.ready;
     }
     if (supported)
@@ -165,6 +188,15 @@ unsigned StockCount(std::string_view campaign)
     return 0;
 }
 fs::path Payload(std::string_view name) { return Ready() ? cache / name : fs::path{}; }
+void NoteCampaign(std::string_view campaign) { currentCampaign = campaign; }
+std::string_view Campaign() { return currentCampaign; }
+fs::path PayloadFor(std::string_view campaign, std::string_view region)
+{
+    for (const auto& profile : campaigns)
+        if (profile.ready && campaign == profile.campaign)
+            return cache / (std::string(profile.payloadPrefix) + std::string(region) + ".bin");
+    return {};
+}
 fs::path Archive(std::string_view relativePath)
 {
     for (const auto& profile : campaigns)

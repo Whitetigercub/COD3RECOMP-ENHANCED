@@ -179,6 +179,9 @@ uint32_t ReadWord(const uint8_t* base, uint32_t address)
 
 constexpr const char* Phase2FStockBody = "c_pnzgren1_lod2_multi4_2";
 constexpr const char* Phase2FStockHead = "c_pnzgren1_lod2_multi4_1_head";
+constexpr const char* Phase2FStockHeadMace2 = "c_pnzgren1_m_lod2_multi4_1_head";
+constexpr const char* Phase4StockHelmet = "c_pnzgren1_lod2_multi4_1_helmet";
+constexpr const char* Phase4StockHelmetMace2 = "c_pnzgren1_m_lod2_multi4_1_helmet";
 
 constexpr size_t Phase2FBones = 92;
 using Phase2FMatrices = std::array<uint8_t, Phase2FBones * 64>;
@@ -196,7 +199,9 @@ struct Phase2FSnapshot
 
 constexpr std::array Phase2FStockBodies{
     "c_pnzgren1_lod2_multi4_1", Phase2FStockBody,
-    "c_pnzgren1_lod2_multi4_3", "c_pnzgren1_lod2_multi4_4"};
+    "c_pnzgren1_lod2_multi4_3", "c_pnzgren1_lod2_multi4_4",
+    "c_pnzgren1_m_lod2_multi4_1", "c_pnzgren1_m_lod2_multi4_2",
+    "c_pnzgren1_m_lod2_multi4_3", "c_pnzgren1_m_lod2_multi4_4"};
 size_t Phase2FBody(const uint8_t* base, uint32_t entity)
 {
     const auto name = Coop::ResName(base, Coop::ModelSlot(base, entity, 0));
@@ -208,7 +213,8 @@ bool Phase2FSupported(const uint8_t* base, uint32_t entity)
 {
     return Pointer(entity) &&
         Phase2FBody(base, entity) < Phase2FStockBodies.size() &&
-        Coop::ResName(base, Coop::ModelSlot(base, entity, 2)) == Phase2FStockHead;
+        (Coop::ResName(base, Coop::ModelSlot(base, entity, 2)) == Phase2FStockHead ||
+         Coop::ResName(base, Coop::ModelSlot(base, entity, 2)) == Phase2FStockHeadMace2);
 }
 
 uint32_t Phase2FEntity(const uint8_t* base, uint32_t handle)
@@ -529,6 +535,7 @@ void Update(PPCContext& ctx, uint8_t* base)
     const std::string_view level = Modules::LoadedName();
     inSupportedMap = BrutalAssets::Supports(level);
     stockModelCount = BrutalAssets::StockCount(level);
+    BrutalAssets::NoteCampaign(level);
     Phase3AFrame(ctx, base);
     CharacterDecals::UpdateSurface(ctx,base);
 }
@@ -650,7 +657,7 @@ bool DRegistry(const uint8_t* base,DChoice& d){
 bool Phase4HelmetReady(const uint8_t* base, uint32_t entity)
 {
     const auto slot=Coop::ModelSlot(base,entity,3);
-    if(!Pointer(slot) || Coop::ResName(base,slot)!="c_pnzgren1_lod2_multi4_1_helmet") return false;
+    if(!Pointer(slot) || (Coop::ResName(base,slot)!=Phase4StockHelmet && Coop::ResName(base,slot)!=Phase4StockHelmetMace2)) return false;
     for(unsigned i=0;i<3;++i) {
         const auto place=ReadWord(base,slot+0x58+16*i);
         const auto table=Pointer(place)?ReadWord(base,place+44):0;
@@ -675,7 +682,7 @@ DChoice DSubmit(const uint8_t* base,unsigned mesh,unsigned caller,unsigned place
  for(unsigned role=1;role<=3;++role){
    auto slot=Coop::ModelSlot(base,a.entity,DrawSlot(role));
    if(role==3 && (!inSupportedMap ||
-       Coop::ResName(base,slot)!="c_pnzgren1_lod2_multi4_1_helmet")) continue;
+       (Coop::ResName(base,slot)!=Phase4StockHelmet && Coop::ResName(base,slot)!=Phase4StockHelmetMace2))) continue;
    if(!Pointer(slot))continue;
    for(unsigned i=0;i<3;i++){
      auto place=ReadWord(base,slot+0x58+16*i);

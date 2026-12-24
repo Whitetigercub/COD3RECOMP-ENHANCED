@@ -24,7 +24,7 @@ ROLES = {"body": 1, "head": 2, "helmet": 3}
 FORMAT = 1
 
 
-def write_variants(folder, surfaces):
+def write_variants(folder, surfaces, prefix="phase4"):
     retained = {}
     for region_id, region in enumerate(REGIONS, 1):
         packet = bytearray(struct.pack("<3I", 0x34444243, region_id, 11))
@@ -65,7 +65,7 @@ def write_variants(folder, surfaces):
                 common.intersection_update(faces)
         if len(keys) != 11:
             raise ValueError(f"Incomplete variant {region}")
-        (folder / f"phase4-{region}.bin").write_bytes(packet)
+        (folder / f"{prefix}-{region}.bin").write_bytes(packet)
     return retained
 
 
@@ -151,6 +151,7 @@ def prepare(game_root, destination):
             ("falaise", "sp/falaise/chars.cod"),
             ("stbert", "sp/stbert/chars.cod"),
             ("crssrds", "sp/crssrds/chars.cod"),
+            ("mace2", "sp/mace2/chars.cod"),
         ):
             archive = game_root / relative
             if archive.is_file():
@@ -159,6 +160,16 @@ def prepare(game_root, destination):
                 except (OSError, ValueError) as error:
                     print(f"{campaign} uses the stock archive: {error}", file=sys.stderr)
                     (staging / f"{campaign}.cod").unlink(missing_ok=True)
+        mace2 = game_root / "sp/mace2/chars.cod"
+        if mace2.is_file():
+            try:
+                heads = {2: "c_wrmcht_head1_lod2.", 3: "c_pnzgren_ng_head1_lod3.",
+                         4: "c_pnzgren_ng_head1_lod4."}
+                write_variants(staging, list(outfit(mace2, heads)), "phase4-mace2")
+            except (OSError, ValueError) as error:
+                print(f"mace2 variants unavailable: {error}", file=sys.stderr)
+                for region in ("head", "left-arm", "left-leg", "right-arm", "right-leg"):
+                    (staging / f"phase4-mace2-{region}.bin").unlink(missing_ok=True)
         staging.rename(destination)
 
 

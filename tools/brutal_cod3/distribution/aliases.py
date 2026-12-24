@@ -89,6 +89,22 @@ PROFILES = {
                   ("file", 5, "c_pnzgren_ng_lod3_helm2.c_p", 11)),
         "iibs_counts": (111, 71),
     },
+    "mace2": {
+        "hash": "1ba1e7fc0bdea66960d413f23ab0cb3abea3b895d550e0324e24e3e925275e79",
+        "blocks": (0, 1, 2, 3, 4),
+        "lod_banks": {2: (3, 3), 3: (4, 4), 4: (4, 4)},
+        "registries": ((2, 0), (0, 1), (4, 2)),
+        "bundle_label": "c_pnzgren_m_ng_Lod{lod}_{kind}_1",
+        "slots": {"c_pnzgren1_m_lod2_multi4_1": "brutal_pnzgren_lod2_1",
+                  "c_pnzgren1_m_lod2_multi4_2": "brutal_pnzgren_lod2_2",
+                  "c_pnzgren1_m_lod2_multi4_3": "brutal_pnzgren_lod2_3",
+                  "c_pnzgren1_m_lod2_multi4_4": "brutal_pnzgren_lod2_4",
+                  "c_pnzgren1_m_lod2_multi4_1_head": "brutal_pnzgren_head1"},
+        "moves": (("bundle", 2, "body", 4), ("registry", 0, 4),
+                  ("file", 1, "c_helmet_sk", 4)),
+        "grow_banks": (4,),
+        "iibs_counts": (95, 57),
+    },
 }
 HEAD = "c_pnzgren1_lod2_multi4_1_head"
 SLOTS = {f"c_pnzgren1_lod2_multi4_{index}": f"brutal_pnzgren_lod2_{index}" for index in range(1, 5)}
@@ -388,7 +404,7 @@ def build(stock, output, campaign):
     for lod, (body_bank, head_bank) in profile["lod_banks"].items():
       for kind, prefix, i in (("body", "b", body_bank), ("head", "h", head_bank)):
         src = sources[i]
-        stock_bundle = f"c_pnzgren_ng_Lod{lod}_{kind}_1"
+        stock_bundle = profile.get("bundle_label", "c_pnzgren_ng_Lod{lod}_{kind}_1").format(lod=lod, kind=kind)
         bundle = next(j for j, f in enumerate(src.p.files)
                       if f["name"] == (stock_bundle.lower() + ".xemesh")[:27])
         mesh, = [j for j in src.links[bundle]
@@ -443,7 +459,7 @@ def build(stock, output, campaign):
             if parsed != categories:
                 raise ValueError("reconstructed IIBS changed numeric resource identities")
         else:
-            aliases = bundle_names if registry_kind == 0 else {**bundle_names, **SLOTS}
+            aliases = bundle_names if registry_kind == 0 else {**bundle_names, **profile.get("slots", SLOTS)}
             mesh_names = {item["stock_bundle"]: item["damaged_mesh"] for item in inventory} if registry_kind == 0 else None
             updated = extend_registry(data, aliases, bundle_names, mesh_names=mesh_names)
         replacements[(i, index)] = updated
@@ -467,7 +483,7 @@ def build(stock, output, campaign):
         block, addresses = pack_resources(sources, plan, clones, replacements, modified, i, material_names)
         entry = section["blocks"][i]
         print(f"MAIN {i}: {len(entry['data'])} -> {len(block)} / {entry['bank']}", flush=True)
-        if len(block) > entry["bank"]:
+        if len(block) > entry["bank"] and i not in profile.get("grow_banks", ()):
             raise ValueError(f"MAIN block {i} would exceed the original bank limit")
         entry["data"] = block
         where.update(addresses)

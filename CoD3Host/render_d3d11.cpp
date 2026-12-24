@@ -3159,7 +3159,7 @@ struct OwnedSurface
 std::vector<OwnedSurface> ReplayGeometry(Region region)
 {
     std::vector<OwnedSurface> result;
-    const auto path = BrutalAssets::Payload(std::string("phase4-") + RegionName(region) + ".bin");
+    const auto path = BrutalAssets::PayloadFor(BrutalAssets::Campaign(), RegionName(region));
     if (path.empty()) return {};
     std::unique_ptr<FILE,decltype(&fclose)> file(_wfopen(path.c_str(), L"rb"),fclose);
     if(!file) return {};
