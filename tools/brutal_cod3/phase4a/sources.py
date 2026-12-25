@@ -9,8 +9,13 @@ import numpy as np
 from native import Body, apkf, digest, kapf, target, xemesh
 from companion import HEAD
 source=w/"phase3h/compatibility/game/sp/chambois/char.cod"
-def outfit(archive=source, heads=None):
+def outfit(archive=source, heads=None, body=None, gear=None, helmet=None):
     heads = HEAD if heads is None else heads
+    body = "c_pnzgren_ng_body1_lod{lod}." if body is None else body
+    gear = "c_pnzgren_ng_gear3_lod{lod}." if gear is None else gear
+    helmet = "c_pnzgren_ng_helm1_lod{lod}." if helmet is None else helmet
+    def resolve(spec, lod):
+        return spec[lod] if isinstance(spec, dict) else spec.format(lod=lod)
     a=kapf.Archive(archive)
     with a.f:
         entries={}
@@ -23,10 +28,10 @@ def outfit(archive=source, heads=None):
                     entries[item["name"]]=(pack,item)
         for lod in (2,3,4):
             for part,prefix in {
-                "body":f"c_pnzgren_ng_body1_lod{lod}.",
-                "head":heads[lod],
-                "gear":f"c_pnzgren_ng_gear3_lod{lod}.",
-                "helmet":f"c_pnzgren_ng_helm1_lod{lod}."}.items():
+                "body":resolve(body,lod),
+                "head":resolve(heads,lod),
+                "gear":resolve(gear,lod),
+                "helmet":resolve(helmet,lod)}.items():
                 name,=[k for k in entries if k.startswith(prefix)]
                 pack,item=entries[name]
                 skel,=[v for v in pack.files if v["at"]==target(pack,item["at"]+16)]

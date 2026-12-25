@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdio>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -30,6 +31,13 @@ namespace
         {"phase4-mace2-left-leg.bin", "cc0591e190ecfbb837dc1161f8af1682d6ca15db2ab7d0cc56344f672cb126d0"},
         {"phase4-mace2-right-arm.bin", "d3b0bcdfe6b8033192f0c5cac451065cdfd4c2e9a47562fd66d33071ae416243"},
         {"phase4-mace2-right-leg.bin", "dd8ce259f5afd20cf958f3e17952439422fd16bc1f31f8d569a7ed6096f83046"},
+    };
+    constexpr ExpectedFile islandPayloads[]{
+        {"phase4-island-head.bin", "f6855cce9e6d8bdffa38f70370d2d4bf07c366feb7da02e9af51bd430f3ffe89"},
+        {"phase4-island-left-arm.bin", "ee65bafb1305f3a6d22c068723585da1287c5c18c6b5fc894e0dd99e5e157095"},
+        {"phase4-island-left-leg.bin", "afc0a797e47b94eef194769e802283c12435426f603ae958b45aa4e98979c464"},
+        {"phase4-island-right-arm.bin", "056b2217cb8157329c0bf6540b54b8bf99c6acc8ce8f7297f857ac418cc411c1"},
+        {"phase4-island-right-leg.bin", "867b7b9ce9ccbb7a42cf0f4d8ad23dfca616dad19c23577db841578ff67a21b5"},
     };
     struct CampaignProfile
     {
@@ -64,6 +72,9 @@ namespace
         {"mace2", "sp/mace2/chars.cod",
          "1ba1e7fc0bdea66960d413f23ab0cb3abea3b895d550e0324e24e3e925275e79", "mace2.cod",
          "0ba730f87b0f494780bde72f714ae49f9e456d99b75a18f97d256fc5b1f519fe", 95, "phase4-mace2-"},
+        {"island", "sp/island/chars.cod",
+         "4f849f4379b393421be4ad31c7e5f0f4d25105f2524247bba5abce53ccc89019", "island.cod",
+         "5487e058d7031c74b991144a81b22bec55aa96be3d3fd316daf18d9768969ea8", 81, "phase4-island-"},
     };
     fs::path cache;
     std::string currentCampaign;
@@ -104,10 +115,15 @@ namespace
         return true;
     }
 
-    bool ValidMace2Payloads(const fs::path& directory)
+    bool ValidOwnPayloads(const fs::path& directory, std::string_view prefix)
     {
-        for (const auto& file : mace2Payloads)
-            if (!Matches(directory / file.name, file.sha256)) return false;
+        const ExpectedFile* files = nullptr;
+        size_t count = 0;
+        if (prefix == "phase4-mace2-") { files = mace2Payloads; count = std::size(mace2Payloads); }
+        else if (prefix == "phase4-island-") { files = islandPayloads; count = std::size(islandPayloads); }
+        else return true;
+        for (size_t i = 0; i < count; ++i)
+            if (!Matches(directory / files[i].name, files[i].sha256)) return false;
         return true;
     }
 
@@ -142,10 +158,14 @@ void Prepare(const fs::path& executableDirectory, const fs::path& gameRoot)
     if (!Matches(gameRoot / "sp/chambois/char.cod",
                  "857a2e147032a53ea5a27a9d8cf65fb21059ed1b01d6ae0bae8b2ad9b97f9706"))
         return;
-    auto directory = executableDirectory / "cache" / "brutal-v011-2";
-    const bool mace2Stock = Matches(gameRoot / "sp/mace2/chars.cod",
-                                    "1ba1e7fc0bdea66960d413f23ab0cb3abea3b895d550e0324e24e3e925275e79");
-    if (!ValidPayloads(directory) || (mace2Stock && !ValidMace2Payloads(directory)))
+    auto directory = executableDirectory / "cache" / "brutal-v011-3";
+    bool ownPayloadsMissing = false;
+    for (const auto& profile : campaigns)
+        if (std::string_view(profile.payloadPrefix) != "phase4-"
+            && Matches(gameRoot / profile.stockRelative, profile.stockSha256)
+            && !ValidOwnPayloads(directory, profile.payloadPrefix))
+            ownPayloadsMissing = true;
+    if (!ValidPayloads(directory) || ownPayloadsMissing)
     {
         std::error_code error;
         if (fs::exists(directory, error))
@@ -157,13 +177,12 @@ void Prepare(const fs::path& executableDirectory, const fs::path& gameRoot)
         }
     }
 
-    const bool mace2PayloadsValid = ValidMace2Payloads(directory);
     bool supported{};
     for (auto& profile : campaigns)
     {
         profile.ready = Matches(gameRoot / profile.stockRelative, profile.stockSha256)
                      && Matches(directory / profile.generatedName, profile.generatedSha256)
-                     && (std::string_view(profile.payloadPrefix) == "phase4-" || mace2PayloadsValid);
+                     && ValidOwnPayloads(directory, profile.payloadPrefix);
         supported = supported || profile.ready;
     }
     if (supported)

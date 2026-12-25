@@ -152,6 +152,7 @@ def prepare(game_root, destination):
             ("stbert", "sp/stbert/chars.cod"),
             ("crssrds", "sp/crssrds/chars.cod"),
             ("mace2", "sp/mace2/chars.cod"),
+            ("island", "sp/island/chars.cod"),
         ):
             archive = game_root / relative
             if archive.is_file():
@@ -166,10 +167,25 @@ def prepare(game_root, destination):
                 heads = {2: "c_wrmcht_head1_lod2.", 3: "c_pnzgren_ng_head1_lod3.",
                          4: "c_pnzgren_ng_head1_lod4."}
                 write_variants(staging, list(outfit(mace2, heads)), "phase4-mace2")
-            except (OSError, ValueError) as error:
+            except (OSError, ValueError, AssertionError) as error:
                 print(f"mace2 variants unavailable: {error}", file=sys.stderr)
                 for region in ("head", "left-arm", "left-leg", "right-arm", "right-leg"):
                     (staging / f"phase4-mace2-{region}.bin").unlink(missing_ok=True)
+        island = game_root / "sp/island/chars.cod"
+        if island.is_file():
+            try:
+                heads = {2: "c_wrmcht_head1_lod2.", 3: "c_fallsh_i_ng_lod3_head_1.",
+                         4: "c_fallsh_i_ng_lod4_head_1."}
+                body = {2: "c_fallsh_ng_body1_lod2.", 3: "c_fallsh_ng_body_lod3.",
+                        4: "c_fallsh_ng_body_lod4."}
+                write_variants(staging, list(outfit(island, heads, body=body,
+                                                    gear="c_fallsh_ng_gear1_lod{lod}.",
+                                                    helmet="c_fallsh_ng_helm1_lod{lod}.")),
+                               "phase4-island")
+            except (OSError, ValueError, AssertionError) as error:
+                print(f"island variants unavailable: {error}", file=sys.stderr)
+                for region in ("head", "left-arm", "left-leg", "right-arm", "right-leg"):
+                    (staging / f"phase4-island-{region}.bin").unlink(missing_ok=True)
         staging.rename(destination)
 
 

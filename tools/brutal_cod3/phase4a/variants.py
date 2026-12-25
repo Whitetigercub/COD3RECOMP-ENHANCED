@@ -93,7 +93,7 @@ def variant(b,part,region):
     target_bones=b.subtree(REGIONS[region])
     influence=(np.isin(b.joints,list(target_bones))*b.weights).sum(1)
     tris=np.array(b.faces)
-    rows=b.rows;faces=b.faces;stat={}
+    rows=b.rows;faces=b.faces;stat={};fallback=False
     if region=="head" and part=="helmet":
         faces=[]
     elif region=="head" and part=="head":
@@ -113,7 +113,13 @@ def variant(b,part,region):
         else:
             field=33.0-b.pos[:,2]
             distal=groups(b.pos,b.faces,field>0)
-            assert len(distal)==2
+            fallback=len(distal)!=2
+            if fallback:
+                # Outfits with a skirt/smock joining both legs below the cut
+                # plane form one distal group; restricting to vertices
+                # dominated by the target leg separates them again.
+                distal=groups(b.pos,b.faces,(field>0)&(influence>.5*b.weights.sum(axis=1)))
+                assert distal
             g=max(distal,key=lambda g: influence[g].sum()/b.weights[g].sum())
             mask=np.zeros(len(b.pos),dtype=bool)
             mask[g]=True
@@ -122,6 +128,13 @@ def variant(b,part,region):
             cross_weight=(np.isin(b.joints[g],list(other))*b.weights[g]).sum()
             assert cross_weight < .05*b.weights[g].sum()
             eligible=np.any(mask[tris],axis=1)
-            assert not np.any((field[tris]>0)&~mask[tris]&eligible[:,None])
-        rows,faces,stat=clipping(b,field,eligible,axis)
+            if not fallback:
+                assert not np.any((field[tris]>0)&~mask[tris]&eligible[:,None])
+        try:
+            rows,faces,stat=clipping(b,field,eligible,axis)
+        except AssertionError:
+            if not fallback: raise
+            # Skirt/smock seam prevents a watertight cap: keep the stock
+            # geometry for this region (no removal on this outfit).
+            stat={"fallback_stock":True}
     return rows,faces,stat

@@ -105,6 +105,22 @@ PROFILES = {
         "grow_banks": (4,),
         "iibs_counts": (95, 57),
     },
+    "island": {
+        "hash": "4f849f4379b393421be4ad31c7e5f0f4d25105f2524247bba5abce53ccc89019",
+        "blocks": (4, 6, 8, 9, 10),
+        "lod_banks": {2: (8, 6), 3: (9, 9), 4: (10, 10)},
+        "registries": ((6, 0), (4, 1), (4, 2)),
+        "bundle_label": "c_fallsh_i_ng_{kind}1_lod{lod}",
+        "slots": {f"c_fallsh1_i_lod2_multi2_{index}": f"brutal_pnzgren_lod2_{index}"
+                  for index in range(1, 4)} |
+                 {f"c_fallsh1_i_lod2_multi2_{index}_head": f"brutal_pnzgren_head{index}"
+                  for index in range(1, 4)},
+        "moves": (("bundle", 2, "body", 10), ("bundle", 2, "head", 8),
+                  ("registry", 4, 10),
+                  ("file", 9, "c_dixon_camo_c", 10),
+                  ("file", 9, "c_dixon_camo_s", 10)),
+        "iibs_counts": (81, 57),
+    },
 }
 HEAD = "c_pnzgren1_lod2_multi4_1_head"
 SLOTS = {f"c_pnzgren1_lod2_multi4_{index}": f"brutal_pnzgren_lod2_{index}" for index in range(1, 5)}
