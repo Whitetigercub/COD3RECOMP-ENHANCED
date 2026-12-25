@@ -2,7 +2,7 @@
 
 ## LATEST UPDATE: DISMEMBERMENT ADDED!
 
-**BRUTAL COD3 V0.1 Experimental is here. More dismemberment updates and expanded campaign compatibility are in development.**
+**BRUTAL COD3 V0.1.1 is here. Dismemberment and character blood decals now support seven campaign maps in the standard build.**
 
 **Call of Duty 3 (Xbox 360) on PC, with the fixes and improvements I want.**
 
@@ -94,31 +94,45 @@ Torso bullet hits on the supported Panzergrenadier jacket leave surface-conformi
 
 These settings are independent of world blood decals and dismemberment.
 
-## BRUTAL COD3 V0.1 Experimental
+## BRUTAL COD3 V0.1.1
 
-**Expanded campaign compatibility is currently in development.**
+**BRUTAL COD3 brings enemy dismemberment and character blood decals to eight campaign missions.**
 
-Included in the standard single-player build. Required assets are generated automatically from your own game files.
+- Dismemberment can remove enemy heads, arms, and legs. 
+- Character Blood Decals add visible bullet wounds to supported enemies. 
+- Both options are available separately under **F11 → Gameplay → Blood & Gore**, and are off by default.
 
-### Features
-- **Enemy dismemberment:** head, arms and legs.
-- **Character blood decals and enemy wounds.**
+### Supported campaign missions
 
-Enable these separately under **F11 → Gameplay → Blood & Gore**. Both are off by default.
+The table covers **all 14 campaign missions**. Missions marked **Not yet** are not currently supported by BRUTAL COD3.
+
+| Campaign mission | Dismemberment |
+| --- | --- |
+| Saint-Lô | Not yet |
+| The Island | Yes |
+| Night Drop | Not yet |
+| Mayenne Bridge | Not yet |
+| Falaise Road (The Falaise Road) | Yes |
+| Fuel Plant | Not yet |
+| The Black Baron (Black Bess) | Yes |
+| The Forest | Yes |
+| Laison River (Laison) | Yes |
+| The Crossroads (Crossroads) | Yes |
+| Hostage! | Not yet |
+| The Corridor of Death | Not yet |
+| The Mace | Yes |
+| Chambois | Yes |
 
 ### Current limitations
-- Dismemberment currently supports Panzergrenadiers in Chambois, Laison, Black Baron, Falaise, St. Bert, Crossroads and Mace, and Fallschirmjagers on The Island.
+- Dismemberment is currently limited to **ONE specific group of German soldiers**, the **Panzergranadier** on the missions listed above, plus **Fallschirmjagers on The Island**. 
 - On The Island, the Fallschirmjager smock connects both legs below the removal plane, so leg regions keep the stock model; head and arm dismemberment work normally.
-- One dismembered corpse at a time.
-- Explosion deaths tested in QA; shotgun activation, full LOD coverage and standard-build gameplay rendering still need verification.
+- Other enemy types and missions are not supported yet. 
+- Only **ONE** dismembered corpse can appear at a time.
 
-### Planned for V0.2
-- Detached limb physics.
-- Bloody stumps.
-- Blood trails.
-- More compatibility
+### What's planned
 
-Technical details: [dismemberment](tools/brutal_cod3/phase4c2/README.md) and [decals](tools/brutal_cod3/phase4c3final/README.md).
+- Future updates may expand support to more enemy types and campaign missions. 
+- Detached-limb physics, bloody stumps, and blood trails are not included yet.
 
 ## Campaign movement and controls
 
