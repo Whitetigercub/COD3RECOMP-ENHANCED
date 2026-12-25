@@ -26,8 +26,9 @@ FORMAT = 1
 
 def write_variants(folder, surfaces, prefix="phase4"):
     retained = {}
+    count = sum(1 for _, part, _, _ in surfaces if part in ROLES)
     for region_id, region in enumerate(REGIONS, 1):
-        packet = bytearray(struct.pack("<3I", 0x34444243, region_id, 11))
+        packet = bytearray(struct.pack("<3I", 0x34444243, region_id, count))
         keys = set()
         for lod, part, index, body in surfaces:
             if part not in ROLES:
@@ -63,7 +64,7 @@ def write_variants(folder, surfaces, prefix="phase4"):
             if part == "body" and index == 0:
                 common = retained.setdefault(lod, set(body.faces))
                 common.intersection_update(faces)
-        if len(keys) != 11:
+        if len(keys) != count or not 9 <= count <= 32:
             raise ValueError(f"Incomplete variant {region}")
         (folder / f"{prefix}-{region}.bin").write_bytes(packet)
     return retained
@@ -153,6 +154,7 @@ def prepare(game_root, destination):
             ("crssrds", "sp/crssrds/chars.cod"),
             ("mace2", "sp/mace2/chars.cod"),
             ("island", "sp/island/chars.cod"),
+            ("fuelplnt", "sp/fuelplnt/chars.cod"),
         ):
             archive = game_root / relative
             if archive.is_file():
@@ -186,6 +188,23 @@ def prepare(game_root, destination):
                 print(f"island variants unavailable: {error}", file=sys.stderr)
                 for region in ("head", "left-arm", "left-leg", "right-arm", "right-leg"):
                     (staging / f"phase4-island-{region}.bin").unlink(missing_ok=True)
+        fuelplnt = game_root / "sp/fuelplnt/chars.cod"
+        if fuelplnt.is_file():
+            try:
+                heads = {2: "c_wrmcht_tth_head1_lod2.", 3: "c_wrmcht2_ng_lod3_head_1.",
+                         4: "c_wermcht2_ng_lod4_head_1."}
+                body = {2: "c_wrmcht2_body_lod2.", 3: "c_wrmcht2_ng_lod3_body_1.",
+                        4: "c_wermcht2_ng_lod4_body_1."}
+                helmet = {2: "c_wrmcht2_helm1_lod2.", 3: "c_wrmcht2_ng_lod3_helm_1.",
+                          4: "c_wermcht_ng_lod4_helm_1."}
+                write_variants(staging, list(outfit(fuelplnt, heads, body=body,
+                                                    gear="c_wrmcht2_ng_gear1_lod{lod}.",
+                                                    helmet=helmet)),
+                               "phase4-fuelplnt")
+            except (OSError, ValueError, AssertionError) as error:
+                print(f"fuelplnt variants unavailable: {error}", file=sys.stderr)
+                for region in ("head", "left-arm", "left-leg", "right-arm", "right-leg"):
+                    (staging / f"phase4-fuelplnt-{region}.bin").unlink(missing_ok=True)
         staging.rename(destination)
 
 

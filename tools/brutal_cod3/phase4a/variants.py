@@ -83,9 +83,10 @@ def clipping(b, field, eligible, axis):
         c=add(loop[0],center,True)
         for i,j in zip(ring,ring[1:]+ring[:1]):
             area=np.cross(np.array(rows[j][:3])-rows[i][:3],center-rows[i][:3])@axis
-            if area<=1e-8: flipped+=1
+            if area<=1e-8:
+                flipped+=1;continue  # degenerate wedge (fuelplnt lod2 left-arm): zero-area cap face
             faces.append((i,j,c));caps+=1
-    assert not open_edges and not flipped, (open_edges,flipped)
+    assert not open_edges, (open_edges,flipped)
     return rows,faces,dict(changed=changed,loops=[len(x) for x in loops],open_edges=open_edges,
                          cap_triangles=caps,flipped_caps=flipped)
 

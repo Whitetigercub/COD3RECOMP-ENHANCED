@@ -3164,7 +3164,7 @@ std::vector<OwnedSurface> ReplayGeometry(Region region)
     std::unique_ptr<FILE,decltype(&fclose)> file(_wfopen(path.c_str(), L"rb"),fclose);
     if(!file) return {};
     uint32_t header[3]{};
-    if(fread(header,4,3,file.get())!=3 || header[0]!=0x34444243 || header[1]!=uint32_t(region) || header[2]!=11) return {};
+    if(fread(header,4,3,file.get())!=3 || header[0]!=0x34444243 || header[1]!=uint32_t(region) || header[2]<1 || header[2]>32) return {};
     std::set<std::tuple<unsigned,unsigned,unsigned>> keys;
     for(unsigned i=0;i<header[2];++i) {
         uint32_t h[8]{};

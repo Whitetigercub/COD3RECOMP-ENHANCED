@@ -105,7 +105,7 @@ bool LoadCorpseGeometry(uint32_t owner, uint64_t epoch, Region region)
     const D3D11_QUERY_DESC query{D3D11_QUERY_EVENT, 0};
     if (FAILED(g_device->CreateQuery(&query, &next.completion))) return false;
     next.surfaces = ReplayGeometry(region);
-    if (next.surfaces.size() != 11) return false;
+    if (next.surfaces.empty() || next.surfaces.size() > 32) return false;
     for (const auto& surface : next.surfaces)
     {
         if(surface.mode!=1) { next.gpu.emplace_back(); continue; }

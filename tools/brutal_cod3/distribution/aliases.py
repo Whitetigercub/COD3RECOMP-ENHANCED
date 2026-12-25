@@ -121,6 +121,21 @@ PROFILES = {
                   ("file", 9, "c_dixon_camo_s", 10)),
         "iibs_counts": (81, 57),
     },
+    "fuelplnt": {
+        "hash": "d5f89edc19784b10306a30530d8bb6217f570aaad386778e12f29e97d5c8fb4e",
+        "blocks": (5, 6, 8, 9, 12, 13, 14),
+        "lod_banks": {2: (12, 8), 3: (13, 13), 4: (13, 13)},
+        "registries": ((9, 0), (5, 1), (6, 2)),
+        "bundle_label": "c_wrmcht2_ng_Lod{lod}_{kind}_1",
+        "slots": {f"c_wrmcht2_lod2_multi3_{index}": f"brutal_pnzgren_lod2_{index}"
+                  for index in range(1, 5)} |
+                 {f"c_wrmcht2_lod2_multi3_{index}_head": f"brutal_pnzgren_head{index}"
+                  for index in range(1, 5)},
+        "moves": (("bundle", 2, "body", 14), ("bundle", 2, "head", 14),
+                  ("bundle", 3, "head", 12),
+                  ("registry", 5, 14), ("registry", 6, 14)),
+        "iibs_counts": (83, 69),
+    },
 }
 HEAD = "c_pnzgren1_lod2_multi4_1_head"
 SLOTS = {f"c_pnzgren1_lod2_multi4_{index}": f"brutal_pnzgren_lod2_{index}" for index in range(1, 5)}
