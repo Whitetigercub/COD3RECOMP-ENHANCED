@@ -107,7 +107,8 @@ Included in the standard single-player build. Required assets are generated auto
 Enable these separately under **F11 → Gameplay → Blood & Gore**. Both are off by default.
 
 ### Current limitations
-- Dismemberment currently supports Panzergrenadiers in Chambois and Laison.
+- Dismemberment currently supports Panzergrenadiers in Chambois, Laison, Black Baron, Falaise, St. Bert, Crossroads and Mace, and Fallschirmjagers on The Island.
+- On The Island, the Fallschirmjager smock connects both legs below the removal plane, so leg regions keep the stock model; head and arm dismemberment work normally.
 - One dismembered corpse at a time.
 - Explosion deaths tested in QA; shotgun activation, full LOD coverage and standard-build gameplay rendering still need verification.
 
