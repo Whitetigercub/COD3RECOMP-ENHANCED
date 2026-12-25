@@ -136,6 +136,23 @@ PROFILES = {
                   ("registry", 5, 14), ("registry", 6, 14)),
         "iibs_counts": (83, 69),
     },
+    "nightd": {
+        "hash": "483404a43bf605851798a0ff6a23b7dccce2a100585cbe28e28582b4285fdf5e",
+        "blocks": (5, 8, 9, 12, 13, 14),
+        "lod_banks": {2: (12, 8), 3: (13, 9), 4: (13, 14)},
+        "registries": ((9, 0), (8, 1), (5, 2)),
+        "bundle_label": "c_wrmcht_ng_Lod{lod}_{kind}_1",
+        "slots": {f"c_wrmcht1_lod2_multi2_{index}": f"brutal_pnzgren_lod2_{index}"
+                  for index in range(1, 4)} |
+                 {f"c_wrmcht1_lod2_multi2_{index}_head": f"brutal_pnzgren_head{index}"
+                  for index in range(1, 4)},
+        "moves": (("bundle", 2, "head", 14), ("bundle", 3, "head", 14),
+                  ("file", 12, "sp_jeepmap_mask", 14),
+                  ("file", 12, "c_brtinf_ng_lod3_head.c_brt", 14),
+                  ("registry", 8, 14), ("registry", 5, 14)),
+        "grow_banks": (14,),
+        "iibs_counts": (79, 65),
+    },
 }
 HEAD = "c_pnzgren1_lod2_multi4_1_head"
 SLOTS = {f"c_pnzgren1_lod2_multi4_{index}": f"brutal_pnzgren_lod2_{index}" for index in range(1, 5)}
