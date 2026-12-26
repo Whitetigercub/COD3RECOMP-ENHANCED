@@ -2,7 +2,7 @@
 
 ## LATEST UPDATE: DISMEMBERMENT ADDED!
 
-**BRUTAL COD3 V0.1.1 is here. Dismemberment and character blood decals now support seven campaign maps in the standard build.**
+**BRUTAL COD3 V0.1.1 is here. Dismemberment and character blood decals now support thirteen campaign maps in the standard build.**
 
 **Call of Duty 3 (Xbox 360) on PC, with the fixes and improvements I want.**
 
@@ -96,7 +96,7 @@ These settings are independent of world blood decals and dismemberment.
 
 ## BRUTAL COD3 V0.1.1
 
-**BRUTAL COD3 brings enemy dismemberment and character blood decals to eight campaign missions.**
+**BRUTAL COD3 brings enemy dismemberment and character blood decals to thirteen of the fourteen campaign missions.**
 
 - Dismemberment can remove enemy heads, arms, and legs. 
 - Character Blood Decals add visible bullet wounds to supported enemies. 
@@ -110,28 +110,29 @@ The table covers **all 14 campaign missions**. Missions marked **Not yet** are n
 | --- | --- |
 | Saint-Lô | Not yet |
 | The Island | Yes |
-| Night Drop | Not yet |
-| Mayenne Bridge | Not yet |
+| Night Drop | Yes |
+| Mayenne Bridge | Yes |
 | Falaise Road (The Falaise Road) | Yes |
-| Fuel Plant | Not yet |
+| Fuel Plant | Yes |
 | The Black Baron (Black Bess) | Yes |
 | The Forest | Yes |
 | Laison River (Laison) | Yes |
 | The Crossroads (Crossroads) | Yes |
-| Hostage! | Not yet |
-| The Corridor of Death | Not yet |
+| Hostage! | Yes |
+| The Corridor of Death | Yes |
 | The Mace | Yes |
 | Chambois | Yes |
 
 ### Current limitations
-- Dismemberment is currently limited to **ONE specific group of German soldiers**, the **Panzergranadier** on the missions listed above, plus **Fallschirmjagers on The Island**. 
+- Supported enemies are German soldiers on the missions marked **Yes** above: **Panzergrenadiers** (including their own outfit on The Mace), **Wehrmacht** infantry, and **Fallschirmjagers** on The Island and in The Forest.
 - On The Island, the Fallschirmjager smock connects both legs below the removal plane, so leg regions keep the stock model; head and arm dismemberment work normally.
-- Other enemy types and missions are not supported yet. 
+- In Hostage!, only the regular Wehrmacht soldier is supported; the officer variant is not.
+- Saint-Lô is not supported yet.
 - Only **ONE** dismembered corpse can appear at a time.
 
 ### What's planned
 
-- Future updates may expand support to more enemy types and campaign missions. 
+- **V0.1.2** will investigate Saint-Lô support, the Hostage! officer variant, and multiple simultaneous dismembered corpses.
 - Detached-limb physics, bloody stumps, and blood trails are not included yet.
 
 ## Campaign movement and controls
