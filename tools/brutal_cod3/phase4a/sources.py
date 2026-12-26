@@ -32,7 +32,7 @@ def outfit(archive=source, heads=None, body=None, gear=None, helmet=None):
                 "head":resolve(heads,lod),
                 "gear":resolve(gear,lod),
                 "helmet":resolve(helmet,lod)}.items():
-                name,=[k for k in entries if k.startswith(prefix)]
+                name=min(k for k in entries if k.startswith(prefix))
                 pack,item=entries[name]
                 skel,=[v for v in pack.files if v["at"]==target(pack,item["at"]+16)]
                 for i in range(len(xemesh.Mesh(pack,item).submeshes)):

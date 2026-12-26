@@ -15,7 +15,7 @@ for directory in (HERE.parent, HERE.parent / "phase4a", HERE.parents[1] / "kapf"
     sys.path.insert(0, str(directory))
 
 from aliases import build as build_aliases
-from native import VERTEX, target
+from native import VERTEX, VERTEX52, target
 from sources import outfit
 from variants import REGIONS, variant
 
@@ -55,8 +55,10 @@ def write_variants(folder, surfaces, prefix="phase4"):
                 ):
                     raise ValueError(f"Invalid skin data for {region} at {key}")
                 start = body.s["vstart"]
-                vertices = (body.mesh.gpu[start:start + len(body.rows) * VERTEX.size]
-                            + b"".join(VERTEX.pack(*row) for row in rows[len(body.rows):]))
+                stride = body.s["stride"]
+                pack = (lambda row: VERTEX.pack(*row)) if stride == VERTEX.size else lambda row: VERTEX52.pack(*row[:19])
+                vertices = (body.mesh.gpu[start:start + len(body.rows) * stride]
+                            + b"".join(pack(row) for row in rows[len(body.rows):]))
                 indices = b"".join(struct.pack("<3H", *face) for face in faces)
             packet.extend(struct.pack("<8I", *key, mode, 3 * len(faces),
                                       len(declaration), len(vertices), len(indices)))
@@ -155,6 +157,7 @@ def prepare(game_root, destination):
             ("mace2", "sp/mace2/chars.cod"),
             ("island", "sp/island/chars.cod"),
             ("fuelplnt", "sp/fuelplnt/chars.cod"),
+            ("forest", "sp/forest/chars.cod"),
             ("nightd", "sp/nightd/chars.cod"),
         ):
             archive = game_root / relative
@@ -223,6 +226,23 @@ def prepare(game_root, destination):
                 print(f"nightd variants unavailable: {error}", file=sys.stderr)
                 for region in ("head", "left-arm", "left-leg", "right-arm", "right-leg"):
                     (staging / f"phase4-nightd-{region}.bin").unlink(missing_ok=True)
+        forest = game_root / "sp/forest/chars.cod"
+        if forest.is_file():
+            try:
+                heads = {2: "c_wrmcht_head1_lod2.", 3: "c_wrmcht_ng_lod3_head_1.",
+                         4: "c_wermcht_ng_lod4_head_1."}
+                body = {2: "c_wrmcht_body1_lod2.", 3: "c_wrmcht_ng_lod3_body_1.",
+                        4: "c_wermcht_ng_lod4_body_1."}
+                helmet = {2: "c_wrmcht_helm1_lod2.", 3: "c_wrmcht_ng_lod3_helm_1.",
+                          4: "c_wermcht_ng_lod4_helm_1."}
+                write_variants(staging, list(outfit(forest, heads, body=body,
+                                                    gear="c_wrmcht_ng_gear1_lod{lod}.",
+                                                    helmet=helmet)),
+                               "phase4-forest")
+            except (OSError, ValueError, AssertionError) as error:
+                print(f"forest variants unavailable: {error}", file=sys.stderr)
+                for region in ("head", "left-arm", "left-leg", "right-arm", "right-leg"):
+                    (staging / f"phase4-forest-{region}.bin").unlink(missing_ok=True)
         staging.rename(destination)
 
 

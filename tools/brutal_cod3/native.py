@@ -21,6 +21,7 @@ def private_root():
     return root
 
 VERTEX = struct.Struct(">3f4B4BI6fIII")
+VERTEX52 = struct.Struct(">3f4B4BI6fI")
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -41,9 +42,15 @@ class Body:
         if surface is None: [s] = self.mesh.submeshes
         else: s = self.mesh.submeshes[surface]
         self.s = s
-        assert s["stride"] == VERTEX.size and s["prim"] == 4
-        assert [(e["offset"],e["type"]) for e in s["elements"]] == [(0,0x2a23b9),(12,0x1a2286),(16,0x1a2086),(20,0x2a2187),(24,0x2c23a5),(32,0x2c23a5),(40,0x2c23a5),(48,0x182886),(52,0x2a2187),(56,0x2a2187)]
-        self.rows = [list(VERTEX.unpack_from(self.mesh.gpu,s["vstart"]+i*60)) for i in range(s["vertices"])]
+        self.stride = s["stride"]
+        assert self.stride in (VERTEX.size, VERTEX52.size) and s["prim"] == 4
+        elements = [(e["offset"],e["type"]) for e in s["elements"]]
+        expected60 = [(0,0x2a23b9),(12,0x1a2286),(16,0x1a2086),(20,0x2a2187),(24,0x2c23a5),(32,0x2c23a5),(40,0x2c23a5),(48,0x182886),(52,0x2a2187),(56,0x2a2187)]
+        assert elements == expected60[:len(elements)] and len(elements) == (10 if self.stride == VERTEX.size else 8)
+        if self.stride == VERTEX52.size:
+            self.rows = [list(VERTEX52.unpack_from(self.mesh.gpu,s["vstart"]+i*self.stride)) + [0,0] for i in range(s["vertices"])]
+        else:
+            self.rows = [list(VERTEX.unpack_from(self.mesh.gpu,s["vstart"]+i*60)) for i in range(s["vertices"])]
         self.faces = self.mesh.triangles(s)
         self.pos = np.array([r[:3] for r in self.rows])
         self.palette = list(struct.unpack_from(">48H",pack.d,target(pack,s["at"]+56))) if apkf.word(pack.d,s["at"]+60)==48 else []
@@ -80,7 +87,7 @@ class Body:
         s=self.s
         # Native fields decoded to JSON; no original vertex or index bytes in the template.
         template=bytearray(self.mesh.gpu)
-        template[s["vstart"]:s["vstart"]+60*len(self.rows)]=bytes(60*len(self.rows))
+        template[s["vstart"]:s["vstart"]+s["stride"]*len(self.rows)]=bytes(s["stride"]*len(self.rows))
         template[s["istart"]:s["istart"]+6*len(self.faces)]=bytes(6*len(self.faces))
         (folder/"gpu-layout.bin").write_bytes(template)
         (folder/"skeleton.bin").write_bytes(self.p.cpu(self.sk))
@@ -95,8 +102,12 @@ def reconstruct(folder):
     data=json.loads((folder/"native.json").read_text())
     gpu=bytearray((folder/"gpu-layout.bin").read_bytes())
     s=data["vertex_layout"]
+    stride = s.get("stride", VERTEX.size)
     for i,row in enumerate(data["vertices"]):
-        VERTEX.pack_into(gpu,s["vstart"]+i*60,*row)
+        if stride == VERTEX52.size:
+            VERTEX52.pack_into(gpu,s["vstart"]+i*stride,*row[:19])
+        else:
+            VERTEX.pack_into(gpu,s["vstart"]+i*60,*row)
     for i,face in enumerate(data["triangles"]):
         struct.pack_into(">3H",gpu,s["istart"]+i*6,*face)
     return struct.pack(">%dI"%len(data["cpu_words"]),*data["cpu_words"]),bytes(gpu)

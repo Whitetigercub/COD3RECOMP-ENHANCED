@@ -153,6 +153,20 @@ PROFILES = {
         "grow_banks": (14,),
         "iibs_counts": (79, 65),
     },
+    "forest": {
+        "hash": "2705f14ace00b4042de83675e345aa95d80b3f749a6debd2dab14703eda63155",
+        "blocks": (0, 4, 6, 9, 10, 11),
+        "lod_banks": {2: (9, 10), 3: (10, 11), 4: (11, 11)},
+        "registries": ((6, 0), (0, 1), (4, 2)),
+        "bundle_label": "c_wrmcht_ng_Lod{lod}_{kind}_1",
+        "slots": {f"c_wrmcht1_lod2_multi3_{index}": f"brutal_pnzgren_lod2_{index}"
+                  for index in range(1, 5)} |
+                 {f"c_wrmcht1_lod2_multi3_{index}_head": f"brutal_pnzgren_head{index}"
+                  for index in range(1, 5)},
+        "moves": (("bundle", 2, "body", 11), ("bundle", 3, "body", 11),
+                  ("registry", 0, 11), ("registry", 4, 11)),
+        "iibs_counts": (117, 87),
+    },
 }
 HEAD = "c_pnzgren1_lod2_multi4_1_head"
 SLOTS = {f"c_pnzgren1_lod2_multi4_{index}": f"brutal_pnzgren_lod2_{index}" for index in range(1, 5)}
