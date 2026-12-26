@@ -159,6 +159,7 @@ def prepare(game_root, destination):
             ("fuelplnt", "sp/fuelplnt/chars.cod"),
             ("forest", "sp/forest/chars.cod"),
             ("nightd", "sp/nightd/chars.cod"),
+            ("hostage", "sp/hostage/chars.cod"),
         ):
             archive = game_root / relative
             if archive.is_file():
@@ -243,6 +244,23 @@ def prepare(game_root, destination):
                 print(f"forest variants unavailable: {error}", file=sys.stderr)
                 for region in ("head", "left-arm", "left-leg", "right-arm", "right-leg"):
                     (staging / f"phase4-forest-{region}.bin").unlink(missing_ok=True)
+        hostage = game_root / "sp/hostage/chars.cod"
+        if hostage.is_file():
+            try:
+                heads = {2: "c_wrmcht_tth_head1_lod2.", 3: "c_wrmcht2_ng_lod3_head_1.",
+                         4: "c_wermcht2_ng_lod4_head_1."}
+                body = {2: "c_wrmcht2_body_lod2.", 3: "c_wrmcht2_ng_lod3_body_1.",
+                        4: "c_wermcht2_ng_lod4_body_1."}
+                helmet = {2: "c_wrmcht2_helm1_lod2.", 3: "c_wrmcht2_ng_lod3_helm_1.",
+                          4: "c_wermcht_ng_lod4_helm_1."}
+                write_variants(staging, list(outfit(hostage, heads, body=body,
+                                                    gear="c_wrmcht2_ng_gear1_lod{lod}.",
+                                                    helmet=helmet)),
+                               "phase4-hostage")
+            except (OSError, ValueError, AssertionError) as error:
+                print(f"hostage variants unavailable: {error}", file=sys.stderr)
+                for region in ("head", "left-arm", "left-leg", "right-arm", "right-leg"):
+                    (staging / f"phase4-hostage-{region}.bin").unlink(missing_ok=True)
         staging.rename(destination)
 
 

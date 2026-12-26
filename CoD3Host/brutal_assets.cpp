@@ -60,6 +60,13 @@ namespace
         {"phase4-forest-right-arm.bin", "fc4e5e9debc4da231c78bf91eb8766dd838fa5bffa06adeead99697f57b3e318"},
         {"phase4-forest-right-leg.bin", "8e099ef5a9c394099f3e02483029e87acd82046cf8c0a4b750b52f7ebf6136e0"},
     };
+    constexpr ExpectedFile hostagePayloads[]{
+        {"phase4-hostage-head.bin", "782043dcdcd91774b33ad2292b31a659ee3469e1e56e40e3b67dda1bad0dbc84"},
+        {"phase4-hostage-left-arm.bin", "bdbd4edf88143ef73d2dfdfa171cd4b097fd02cde15ab7abc5f7f283e7992e50"},
+        {"phase4-hostage-left-leg.bin", "ef268dfffe60f8089cdd287ff798974c48261e9dd853b154ce32db32bc80dbd8"},
+        {"phase4-hostage-right-arm.bin", "fa87da0cbd66f0cc832bbfbb36e5cf9db8c20a4ca80aca868d2a6750d13e6f53"},
+        {"phase4-hostage-right-leg.bin", "1a7a384d6ffd4bf9a73876dafe2785905ccf09382a75331ae781cad3059a3c0c"},
+    };
     struct CampaignProfile
     {
         const char* campaign;
@@ -105,6 +112,9 @@ namespace
         {"forest", "sp/forest/chars.cod",
          "2705f14ace00b4042de83675e345aa95d80b3f749a6debd2dab14703eda63155", "forest.cod",
          "6a85055fed18a4fbcc636b3250a7cf4c9fa6c730d3543559ffbbb657c5917780", 117, "phase4-forest-"},
+        {"hostage", "sp/hostage/chars.cod",
+         "1306614f333e4182a6bcedffc119f074331ad5b9b01279c43b35ae7513e8f57c", "hostage.cod",
+         "0d0d824c4850768c8bbc4f6c8085bb7ec2d80179114c75fa3802da9dd0e7bcc6", 86, "phase4-hostage-"},
     };
     fs::path cache;
     std::string currentCampaign;
@@ -154,6 +164,7 @@ namespace
         else if (prefix == "phase4-fuelplnt-") { files = fuelplntPayloads; count = std::size(fuelplntPayloads); }
         else if (prefix == "phase4-nightd-") { files = nightdPayloads; count = std::size(nightdPayloads); }
         else if (prefix == "phase4-forest-") { files = forestPayloads; count = std::size(forestPayloads); }
+        else if (prefix == "phase4-hostage-") { files = hostagePayloads; count = std::size(hostagePayloads); }
         else return true;
         for (size_t i = 0; i < count; ++i)
             if (!Matches(directory / files[i].name, files[i].sha256)) return false;
@@ -191,7 +202,7 @@ void Prepare(const fs::path& executableDirectory, const fs::path& gameRoot)
     if (!Matches(gameRoot / "sp/chambois/char.cod",
                  "857a2e147032a53ea5a27a9d8cf65fb21059ed1b01d6ae0bae8b2ad9b97f9706"))
         return;
-    auto directory = executableDirectory / "cache" / "brutal-v011-6";
+    auto directory = executableDirectory / "cache" / "brutal-v011-7";
     bool ownPayloadsMissing = false;
     for (const auto& profile : campaigns)
         if (std::string_view(profile.payloadPrefix) != "phase4-"

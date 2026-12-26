@@ -167,6 +167,19 @@ PROFILES = {
                   ("registry", 0, 11), ("registry", 4, 11)),
         "iibs_counts": (117, 87),
     },
+    "hostage": {
+        "hash": "1306614f333e4182a6bcedffc119f074331ad5b9b01279c43b35ae7513e8f57c",
+        "blocks": (2, 5, 8, 9, 11, 12, 13),
+        "lod_banks": {2: (11, 12), 3: (12, 13), 4: (9, 2)},
+        "registries": ((8, 0), (5, 1), (5, 2)),
+        "bundle_label": "c_wrmcht2_ng_Lod{lod}_{kind}_1",
+        "slots": {"c_wrmcht2_lod2_multi1_1": "brutal_pnzgren_lod2_1",
+                  "c_wrmcht2_lod2_multi1_1_head": "brutal_pnzgren_head1"},
+        "moves": (("bundle", 2, "body", 13), ("bundle", 2, "head", 13),
+                  ("bundle", 3, "body", 13), ("bundle", 3, "head", 13),
+                  ("bundle", 4, "body", 13), ("bundle", 4, "head", 13)),
+        "iibs_counts": (86, 65),
+    },
 }
 HEAD = "c_pnzgren1_lod2_multi4_1_head"
 SLOTS = {f"c_pnzgren1_lod2_multi4_{index}": f"brutal_pnzgren_lod2_{index}" for index in range(1, 5)}
