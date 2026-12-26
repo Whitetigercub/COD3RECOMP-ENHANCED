@@ -3171,16 +3171,22 @@ std::vector<OwnedSurface> ReplayGeometry(Region region)
         if(fread(h,4,8,file.get())!=8 || h[0]<2 || h[0]>4 || h[1]<1 || h[1]>3 || !h[2] ||
            h[3]>2 || !h[5] || h[5]>512 || h[6]>(1u<<20) || h[7]>(1u<<20) ||
            !keys.emplace(h[0],h[1],h[2]).second) return {};
-        if(h[3]==1 && (!h[4] || h[4]%3 || uint64_t(h[4])*2!=h[7] || !h[6] || h[6]%60)) return {};
+        if(h[3]==1 && (!h[4] || h[4]%3 || uint64_t(h[4])*2!=h[7] || !h[6])) return {};
         if(h[3]!=1 && (h[6] || h[7] || h[4]!=(h[3]==0?h[2]:0))) return {};
         OwnedSurface surface{h[0],h[1],h[2],h[4]};
         surface.mode=h[3];
-        for(auto entry:{std::pair{&surface.declaration,h[5]},std::pair{&surface.vertices,h[6]},std::pair{&surface.indices,h[7]}}) {
+        surface.declaration.resize(h[5]);
+        if(h[5] && fread(surface.declaration.data(),1,h[5],file.get())!=h[5]) return {};
+        const unsigned stride=surface.declaration.size()>=4?
+            (unsigned(surface.declaration[0])<<24|unsigned(surface.declaration[1])<<16|
+             unsigned(surface.declaration[2])<<8|surface.declaration[3]):0;
+        if(h[3]==1 && ((stride!=52 && stride!=60) || h[6]%stride)) return {};
+        for(auto entry:{std::pair{&surface.vertices,h[6]},std::pair{&surface.indices,h[7]}}) {
             entry.first->resize(entry.second);
             if(entry.second && fread(entry.first->data(),1,entry.second,file.get())!=entry.second) return {};
         }
         for(size_t j=0;j<surface.indices.size();j+=2)
-            if((unsigned(surface.indices[j])|unsigned(surface.indices[j+1])<<8)>=surface.vertices.size()/60) return {};
+            if((unsigned(surface.indices[j])|unsigned(surface.indices[j+1])<<8)>=surface.vertices.size()/(stride?stride:1)) return {};
         result.push_back(std::move(surface));
     }
     return fgetc(file.get())==EOF?std::move(result):std::vector<OwnedSurface>{};

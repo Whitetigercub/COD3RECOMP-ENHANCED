@@ -201,6 +201,12 @@ constexpr std::array Phase2FStockHeadsNightd{
 constexpr std::array Phase4StockHelmetsNightd{
     "c_wrmcht1_lod2_multi2_1_helmet", "c_wrmcht1_lod2_multi2_2_helmet",
     "c_wrmcht1_lod2_multi2_3_helmet"};
+constexpr std::array Phase2FStockHeadsForest{
+    "c_wrmcht1_lod2_multi3_1_head", "c_wrmcht1_lod2_multi3_2_head",
+    "c_wrmcht1_lod2_multi3_3_head", "c_wrmcht1_lod2_multi3_4_head"};
+constexpr std::array Phase4StockHelmetsForest{
+    "c_wrmcht1_lod2_multi3_1_helmet", "c_wrmcht1_lod2_multi3_2_helmet",
+    "c_wrmcht1_lod2_multi3_3_helmet", "c_wrmcht1_lod2_multi3_4_helmet"};
 
 constexpr size_t Phase2FBones = 92;
 using Phase2FMatrices = std::array<uint8_t, Phase2FBones * 64>;
@@ -226,7 +232,9 @@ constexpr std::array Phase2FStockBodies{
     "c_wrmcht2_lod2_multi3_1", "c_wrmcht2_lod2_multi3_2",
     "c_wrmcht2_lod2_multi3_3", "c_wrmcht2_lod2_multi3_4",
     "c_wrmcht1_lod2_multi2_1", "c_wrmcht1_lod2_multi2_2",
-    "c_wrmcht1_lod2_multi2_3"};
+    "c_wrmcht1_lod2_multi2_3",
+    "c_wrmcht1_lod2_multi3_1", "c_wrmcht1_lod2_multi3_2",
+    "c_wrmcht1_lod2_multi3_3", "c_wrmcht1_lod2_multi3_4"};
 size_t Phase2FBody(const uint8_t* base, uint32_t entity)
 {
     const auto name = Coop::ResName(base, Coop::ModelSlot(base, entity, 0));
@@ -245,7 +253,9 @@ bool Phase2FSupported(const uint8_t* base, uint32_t entity)
          std::find(Phase2FStockHeadsFuelplnt.begin(), Phase2FStockHeadsFuelplnt.end(), head) !=
              Phase2FStockHeadsFuelplnt.end() ||
          std::find(Phase2FStockHeadsNightd.begin(), Phase2FStockHeadsNightd.end(), head) !=
-             Phase2FStockHeadsNightd.end());
+             Phase2FStockHeadsNightd.end() ||
+         std::find(Phase2FStockHeadsForest.begin(), Phase2FStockHeadsForest.end(), head) !=
+             Phase2FStockHeadsForest.end());
 }
 
 uint32_t Phase2FEntity(const uint8_t* base, uint32_t handle)
@@ -693,7 +703,8 @@ bool Phase4HelmetReady(const uint8_t* base, uint32_t entity)
     if(slotName!=Phase4StockHelmet && slotName!=Phase4StockHelmetMace2 &&
        std::find(Phase4StockHelmetsFallsh.begin(),Phase4StockHelmetsFallsh.end(),slotName)==Phase4StockHelmetsFallsh.end() &&
        std::find(Phase4StockHelmetsFuelplnt.begin(),Phase4StockHelmetsFuelplnt.end(),slotName)==Phase4StockHelmetsFuelplnt.end() &&
-       std::find(Phase4StockHelmetsNightd.begin(),Phase4StockHelmetsNightd.end(),slotName)==Phase4StockHelmetsNightd.end()) return false;
+       std::find(Phase4StockHelmetsNightd.begin(),Phase4StockHelmetsNightd.end(),slotName)==Phase4StockHelmetsNightd.end() &&
+       std::find(Phase4StockHelmetsForest.begin(),Phase4StockHelmetsForest.end(),slotName)==Phase4StockHelmetsForest.end()) return false;
     for(unsigned i=0;i<3;++i) {
         const auto place=ReadWord(base,slot+0x58+16*i);
         const auto table=Pointer(place)?ReadWord(base,place+44):0;
@@ -721,7 +732,8 @@ DChoice DSubmit(const uint8_t* base,unsigned mesh,unsigned caller,unsigned place
        (Coop::ResName(base,slot)!=Phase4StockHelmet && Coop::ResName(base,slot)!=Phase4StockHelmetMace2 &&
         std::find(Phase4StockHelmetsFallsh.begin(),Phase4StockHelmetsFallsh.end(),Coop::ResName(base,slot))==Phase4StockHelmetsFallsh.end() &&
          std::find(Phase4StockHelmetsFuelplnt.begin(),Phase4StockHelmetsFuelplnt.end(),Coop::ResName(base,slot))==Phase4StockHelmetsFuelplnt.end() &&
-         std::find(Phase4StockHelmetsNightd.begin(),Phase4StockHelmetsNightd.end(),Coop::ResName(base,slot))==Phase4StockHelmetsNightd.end()))) continue;
+         std::find(Phase4StockHelmetsNightd.begin(),Phase4StockHelmetsNightd.end(),Coop::ResName(base,slot))==Phase4StockHelmetsNightd.end() &&
+         std::find(Phase4StockHelmetsForest.begin(),Phase4StockHelmetsForest.end(),Coop::ResName(base,slot))==Phase4StockHelmetsForest.end()))) continue;
    if(!Pointer(slot))continue;
    for(unsigned i=0;i<3;i++){
      auto place=ReadWord(base,slot+0x58+16*i);
