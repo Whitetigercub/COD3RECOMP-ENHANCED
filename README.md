@@ -97,6 +97,7 @@ These settings are independent of world blood decals and dismemberment.
 ## BRUTAL COD3 V0.1.2
 
 **BRUTAL COD3 brings enemy dismemberment and character blood decals to twelve of the fourteen campaign missions, with up to eight simultaneously dismembered corpses.**
+- **V0.1.2 (this release)** added multiple simultaneous dismembered corpses (up to eight), with per-corpse failure isolation.
 
 - Dismemberment can remove enemy heads, arms, and legs. 
 - Character Blood Decals add visible bullet wounds to supported enemies. 
@@ -132,7 +133,6 @@ The table covers **all 14 campaign missions**. Missions marked **Not yet** are n
 
 ### What's planned
 
-- **V0.1.2 (this release)** added multiple simultaneous dismembered corpses (up to eight), with per-corpse failure isolation.
 - Saint-Lô support, the Hostage! officer variant, and Mayenne Bridge support are not included yet.
 - Detached-limb physics, bloody stumps, and blood trails are not included yet.
 
