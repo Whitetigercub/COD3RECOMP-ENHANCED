@@ -1,6 +1,6 @@
 # <img src="cod3recomplogo3.png" alt="COD3RECOMP-ENHANCED logo" width="600">
 
-## LATEST UPDATE: MULTIPLE SIMULTANEOUS DISMEMBERED CORPSES!
+## LATEST UPDATE: MULTIPLE SIMULTANEOUS DISMEMBERMENT!
 
 **BRUTAL COD3 V0.1.2 is here. Dismemberment and character blood decals now support twelve campaign maps in the standard build, with up to eight simultaneously dismembered corpses. Mayenne Bridge is not yet supported. See [docs/RELEASE-BRUTAL-0.1.2-NOTES.md](docs/RELEASE-BRUTAL-0.1.2-NOTES.md) for the full release notes and known verification limits.**
 
