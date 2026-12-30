@@ -13,6 +13,8 @@ namespace
     constexpr uint32_t Handle = (7u << 14) | 12;
     constexpr uint32_t HandleEntry = 0x82A2DCD0 + 12 * 8;
     constexpr uint32_t SecondEntity = Entity + 0x1000, SecondHandle = (3u << 14) | 13;
+    constexpr uint32_t ThirdHandle = (2u << 14) | 14;
+    constexpr uint32_t Tree = 0x400C0000, OtherTree = 0x400D0000;
     bool enabled = false;
     Coop::Mode mode = Coop::Mode::Off;
     bool rotated = false, poseValid = true, skewed = false;
@@ -104,7 +106,7 @@ int main()
     Guest::Base = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0xC0000000ull, MEM_RESERVE, PAGE_NOACCESS));
     assert(Guest::Base);
     for (uint32_t page : {Entity, SecondEntity, Stack, Trace, ClientArray, Player, EnemySentient,
-                          PlayerSentient, HandleEntry, 0x82A2AB40u}) Page(page);
+                          PlayerSentient, HandleEntry, 0x82A2AB40u, Tree, OtherTree}) Page(page);
     Bind(0x820CEBB8, FakeIntern);
     Bind(0x8254EC98, FakePose);
     Word(HandleEntry, Entity);
@@ -232,9 +234,113 @@ int main()
     Update(ctx, base);
     assert(Append(verts, MaxVertices) == 0);
     record(SecondEntity, {9, 27, 35}, 70);
+
+    Word(Tree + 12, Handle);
+    Word(OtherTree + 12, ThirdHandle);
+    uint64_t firstEpoch{}, secondEpoch{}, thirdEpoch{};
+    assert(corpseSelections.Bind(Handle, "chambois", Region::RightLeg, firstEpoch) ==
+           CorpseSelectionTable::BindResult::Ok);
+    assert(corpseSelections.Bind(SecondHandle, "chambois", Region::LeftArm, secondEpoch) ==
+           CorpseSelectionTable::BindResult::Ok);
+    assert(corpseSelections.Bind(ThirdHandle, "chambois", Region::Head, thirdEpoch) ==
+           CorpseSelectionTable::BindResult::Ok);
+    phase3aBound.clear();
+    {
+        Phase3ABound first{}, second{}, third{};
+        first.after.tree = Tree;
+        second.after.tree = Tree;
+        third.after.tree = OtherTree;
+        phase3aBound.emplace(Handle, first);
+        phase3aBound.emplace(SecondHandle, second);
+        phase3aBound.emplace(ThirdHandle, third);
+    }
+    Phase3ATreeFree(base, Tree); // One tree-free event matches two bound corpses.
+    assert(phase3aBound.at(Handle).treeFreed);
+    assert(phase3aBound.at(SecondHandle).treeFreed);
+    assert(!phase3aBound.at(ThirdHandle).treeFreed);
+    assert(!corpseSelections.IsSelected(Handle));
+    assert(!corpseSelections.IsSelected(SecondHandle));
+    assert(corpseSelections.IsSelected(ThirdHandle));
+    assert(corpseSelections.Valid(ThirdHandle, thirdEpoch, Region::Head));
+    assert(!corpseSelections.Valid(Handle, firstEpoch, Region::RightLeg));
+    assert(!corpseSelections.Valid(SecondHandle, secondEpoch, Region::LeftArm));
+
     Clear(); // The campaign reload and level transition hooks call this.
+    assert(corpseSelections.Size() == 0);
+    assert(!corpseSelections.IsSelected(ThirdHandle));
+    assert(phase3aBound.empty());
     Update(ctx, base);
     assert(Append(verts, MaxVertices) == 0);
+
+    // Phase 2.2: a corpse-specific failure revokes, blocks and cleans up only
+    // that handle while another selection keeps its epoch and region.
+    uint64_t localAEpoch{}, localBEpoch{};
+    assert(corpseSelections.Bind(Handle, "chambois", Region::RightLeg, localAEpoch) ==
+           CorpseSelectionTable::BindResult::Ok);
+    assert(corpseSelections.Bind(SecondHandle, "chambois", Region::LeftArm, localBEpoch) ==
+           CorpseSelectionTable::BindResult::Ok);
+    phase3aBound.clear();
+    phase3aPending.clear();
+    {
+        std::lock_guard lock(phase3aDrawMutex);
+        phase3aDraws.clear();
+    }
+    {
+        Phase3ABound first{}, second{};
+        first.after.entity = Entity;
+        first.after.tree = Tree;
+        second.after.entity = SecondEntity;
+        second.after.tree = Tree;
+        phase3aBound.emplace(Handle, first);
+        phase3aBound.emplace(SecondHandle, second);
+        phase3aPending.emplace(Handle, Phase3ACandidate{poseTick});
+        phase3aPending.emplace(SecondHandle, Phase3ACandidate{poseTick});
+        std::lock_guard lock(phase3aDrawMutex);
+        phase3aDraws[Handle].lastStock = poseTick;
+        phase3aDraws[Handle].bound = true;
+        phase3aDraws[SecondHandle].lastStock = poseTick;
+        phase3aDraws[SecondHandle].bound = true;
+    }
+    ReportCorpseFailure(Handle, Entity, "unsupported-command", "draw tick=7 lod=2 part=1 stock=9486");
+    assert(!corpseSelections.IsSelected(Handle));
+    assert(corpseSelections.Blocked(Handle, Entity));
+    assert(corpseSelections.IsSelected(SecondHandle));
+    assert(corpseSelections.Valid(SecondHandle, localBEpoch, Region::LeftArm));
+    uint64_t blockedEpoch{};
+    assert(corpseSelections.Bind(Handle, "chambois", Region::RightLeg, blockedEpoch) ==
+           CorpseSelectionTable::BindResult::Blocked);
+    const uint32_t NewGenerationHandle = (9u << 14) | 12;
+    assert(NewGenerationHandle != Handle);
+    assert(!CorpseHandleBlocked(NewGenerationHandle, Entity));
+    assert(!CurrentCorpseSelection(corpseSelections, Handle, localAEpoch, Region::RightLeg));
+    assert(CurrentCorpseSelection(corpseSelections, SecondHandle, localBEpoch, Region::LeftArm));
+    DrainCorpseFailureCleanup(nullptr);
+    assert(!phase3aBound.contains(Handle));
+    assert(!phase3aPending.contains(Handle));
+    assert(phase3aBound.contains(SecondHandle));
+    assert(phase3aPending.contains(SecondHandle));
+    {
+        std::lock_guard lock(phase3aDrawMutex);
+        assert(!phase3aDraws.contains(Handle));
+        assert(phase3aDraws.contains(SecondHandle));
+    }
+
+    // A shared renderer/device failure still revokes every selection, queues
+    // the distinct global safety-stop path and preserves deferred retirement.
+    uint64_t localCEpoch{};
+    assert(corpseSelections.Bind(ThirdHandle, "chambois", Region::Head, localCEpoch) ==
+           CorpseSelectionTable::BindResult::Ok);
+    ReportCorpseGlobalFailure("device-removed", 0, "test-present");
+    assert(!corpseSelections.IsSelected(SecondHandle));
+    assert(!corpseSelections.IsSelected(ThirdHandle));
+    assert(corpseSelections.Size() == 0);
+    assert(corpseSelections.Failures().GlobalPending());
+    Update(ctx, base);
+    assert(phase3aStopped);
+    assert(!corpseSelections.Failures().GlobalPending());
+    Clear();
+    assert(!CorpseHandleBlocked(Handle, Entity));
+    assert(corpseSelections.Failures().Size() == 0);
     assert(VirtualFree(base, 0, MEM_RELEASE));
-    std::puts("PASS: wound gates, five-hit limit, pose sharing, attachment, eviction, reuse and cleanup");
+    std::puts("PASS: wound gates, five-hit limit, pose sharing, attachment, eviction, reuse, multi-tree-free, failure isolation and cleanup");
 }

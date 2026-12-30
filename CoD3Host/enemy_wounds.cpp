@@ -11,18 +11,96 @@
 #include <atomic>
 
 #include <mutex>
-std::atomic<uint32_t> renderLocalCorpse{};
+#include "brutal_capture.h"
+#include "brutal_corpse_state.h"
+CorpseSelectionTable corpseSelections;
 std::mutex corpseSelectionMutex;
-uint64_t corpseSelectionEpoch{};
 
 void ResetBrutalDrawPackets();
 
-void RevokeCorpseSelection()
+namespace
+{
+void LogCorpseFailureRecord(const char* event, const CorpseFailureRecord& failure)
+{
+    if (FILE* file = fopen("brutal-cod3.log", "a"))
+    {
+        fprintf(file, "%s h=%08X entity=%08X epoch=%llu region=%s reason=%s context=%s\n",
+                event, failure.handle, failure.entity, (unsigned long long)failure.epoch,
+                RegionName(failure.region), failure.reason.c_str(), failure.context.c_str());
+        fflush(file);
+        fclose(file);
+    }
+}
+}
+
+void RevokeCorpseSelection(uint32_t handle)
 {
     std::lock_guard lock(corpseSelectionMutex);
-    if (renderLocalCorpse.exchange(0)) ++corpseSelectionEpoch;
+    corpseSelections.Revoke(handle);
 }
-std::atomic<bool> renderLocalFailed{};
+
+void RevokeAllCorpseSelections()
+{
+    std::lock_guard lock(corpseSelectionMutex);
+    corpseSelections.RevokeAll();
+}
+
+bool CorpseSelected(uint32_t handle)
+{
+    std::lock_guard lock(corpseSelectionMutex);
+    return corpseSelections.IsSelected(handle);
+}
+
+uint64_t CorpseSelectionEpoch(uint32_t handle)
+{
+    uint64_t epoch{};
+    Region region{};
+    std::lock_guard lock(corpseSelectionMutex);
+    return corpseSelections.Lookup(handle, epoch, region) ? epoch : 0;
+}
+
+bool CorpseHandleBlocked(uint32_t handle, uint32_t entity)
+{
+    if (!handle) return false;
+    std::lock_guard lock(corpseSelectionMutex);
+    return corpseSelections.Blocked(handle, entity);
+}
+
+void ReportCorpseFailureLocked(uint32_t handle, uint32_t entity, const char* reason,
+                               const char* context)
+{
+    if (!handle) return;
+    CorpseFailureRecord failure;
+    const bool added = corpseSelections.Fail(handle, entity, reason ? reason : "corpse-failure",
+                                             context ? context : "", &failure);
+    if (added) LogCorpseFailureRecord("CORPSE-FAILED", failure);
+}
+
+void ReportCorpseFailure(uint32_t handle, uint32_t entity, const char* reason, const char* context)
+{
+    std::lock_guard lock(corpseSelectionMutex);
+    ReportCorpseFailureLocked(handle, entity, reason, context);
+}
+
+void ReportCorpseGlobalFailureLocked(const char* reason, uint32_t handle, const char* context)
+{
+    CorpseFailureRecord failure;
+    const bool added = corpseSelections.FailGlobal(reason ? reason : "shared-renderer-failure",
+                                                   context ? context : "", handle, &failure);
+    if (added) LogCorpseFailureRecord("GLOBAL-FAILURE", failure);
+}
+
+void ReportCorpseGlobalFailure(const char* reason, uint32_t handle, const char* context)
+{
+    std::lock_guard lock(corpseSelectionMutex);
+    ReportCorpseGlobalFailureLocked(reason, handle, context);
+}
+
+void ClearCorpseFailures()
+{
+    std::lock_guard lock(corpseSelectionMutex);
+    corpseSelections.ClearFailures();
+}
 
 #include <cstdlib>
 #include <memory>
@@ -349,6 +427,7 @@ struct Phase3ACandidate
     unsigned observedAt{}, stable{};
     Phase2FSnapshot previous;
     bool skipped{};
+    bool capacityLogged{};
 };
 
 struct Phase3ABound
@@ -367,43 +446,95 @@ bool phase3aEnabled{}, phase3aStopped{};
 std::atomic<bool> phase3aCollectStock{};
 void Phase3ATreeFree(uint8_t* base, uint32_t tree)
 {
-    for (auto& [handle, tracked] : phase3aBound)
+    for (const auto handle : MarkCorpseTreesFreed(phase3aBound, tree))
     {
-        if (tracked.treeFreed || tracked.after.tree != tree) continue;
-        tracked.treeFreed = true;
-        if (renderLocalCorpse.load() == handle) RevokeCorpseSelection();
+        const auto epoch = CorpseSelectionEpoch(handle);
+        RevokeCorpseSelection(handle);
+        phase3aPending.erase(handle);
+        {
+            std::lock_guard lock(phase3aDrawMutex);
+            phase3aDraws.erase(handle);
+        }
         if (auto* file = Phase3ALog())
         {
-            fprintf(file, "%u TREE-FREE h=%08X tree=%08X owner=%08X\n",
-                    poseTick, handle, tree, ReadWord(base, tree + 12));
+            fprintf(file, "%u TREE-FREE h=%08X epoch=%llu tree=%08X owner=%08X\n",
+                    poseTick, handle, (unsigned long long)epoch, tree, ReadWord(base, tree + 12));
             fflush(file);
         }
-        break;
     }
 }
 
 bool Phase4HelmetReady(const uint8_t* base, uint32_t entity);
 #include "brutal_gameplay.inc"
 
-void Phase3AStop(FILE* file, uint32_t handle, const char* reason)
+void DrainCorpseFailureCleanup(FILE* file)
 {
-    fprintf(file, "%u SAFETY-STOP h=%08X %s\n", poseTick, handle, reason);
+    std::vector<CorpseFailureRecord> pending;
+    {
+        std::lock_guard lock(corpseSelectionMutex);
+        pending = corpseSelections.Failures().TakePendingCleanup();
+    }
+    for (const auto& failure : pending)
+    {
+        const auto erasedBound = phase3aBound.erase(failure.handle);
+        const auto erasedPending = phase3aPending.erase(failure.handle);
+        const auto erasedGameplay = gameplayDeaths.erase(failure.handle);
+        size_t erasedDraws{};
+        {
+            std::lock_guard lock(phase3aDrawMutex);
+            erasedDraws = phase3aDraws.erase(failure.handle);
+        }
+        if (file)
+        {
+            fprintf(file,
+                    "%u CORPSE-CLEANUP h=%08X epoch=%llu bound=%zu pending=%zu draws=%zu gameplay=%zu reason=%s\n",
+                    poseTick, failure.handle, (unsigned long long)failure.epoch, erasedBound,
+                    erasedPending, erasedDraws, erasedGameplay, failure.reason.c_str());
+            fflush(file);
+        }
+    }
+}
+
+void Phase3AStop(FILE* file, uint32_t handle, const char* reason, const char* context = nullptr)
+{
+    if (!file) file = Phase3ALog();
+    fprintf(file, "%u SAFETY-STOP h=%08X %s", poseTick, handle, reason ? reason : "");
+    if (context && context[0]) fprintf(file, " context=%s", context);
+    fprintf(file, "\n");
     fflush(file);
     phase3aEnabled = false;
     phase3aStopped = true;
     gameplayDeaths.clear();
-    RevokeCorpseSelection();
+    phase3aPending.clear();
+    phase3aBound.clear();
+    {
+        std::lock_guard lock(phase3aDrawMutex);
+        phase3aDraws.clear();
+    }
+    RevokeAllCorpseSelections();
     phase3aCollectStock.store(false);
 }
 
 void Phase3AFrame(PPCContext& context, uint8_t* base)
 {
+    auto* file = Phase3ALog();
+    {
+        CorpseFailureRecord global;
+        bool haveGlobal = false;
+        {
+            std::lock_guard lock(corpseSelectionMutex);
+            haveGlobal = corpseSelections.Failures().TakeGlobal(global);
+        }
+        if (haveGlobal)
+            Phase3AStop(file, global.handle, global.reason.c_str(), global.context.c_str());
+    }
+    DrainCorpseFailureCleanup(file);
     if (!Settings::DismembermentEnabled() || !inSupportedMap
         || Coop::GetMode() != Coop::Mode::Off)
     {
         if (phase3aEnabled || !phase3aBound.empty())
         {
-            RevokeCorpseSelection();
+            RevokeAllCorpseSelections();
             phase3aCollectStock.store(false);
             gameplayDeaths.clear();
             phase3aPending.clear();
@@ -414,16 +545,11 @@ void Phase3AFrame(PPCContext& context, uint8_t* base)
         phase3aEnabled = false;
         return;
     }
-    auto* file = Phase3ALog();
     phase3aEnabled = !phase3aStopped;
     if (poseTick % 12 == 0)
         std::erase_if(gameplayDeaths, [&](const auto& entry) {
             return Phase2FEntity(base, entry.first) != entry.second.entity;
         });
-    if (renderLocalFailed.load()) {
-        Phase3AStop(file, renderLocalCorpse.load(), "native draw incompatible");
-        renderLocalFailed.store(false);
-    }
     phase3aCollectStock.store(phase3aEnabled && !phase3aStopped);
 
     for (auto it = phase3aBound.begin(); it != phase3aBound.end();)
@@ -432,28 +558,53 @@ void Phase3AFrame(PPCContext& context, uint8_t* base)
         const auto& tracked = it->second;
         if (Phase2FEntity(base, handle) != tracked.after.entity)
         {
-            if (renderLocalCorpse.load() == handle) RevokeCorpseSelection();
-            fprintf(file, "%u RETIRED h=%08X tree=%08X freeObserved=%u\n", poseTick,
-                    handle, tracked.after.tree, unsigned(tracked.treeFreed));
+            const auto epoch = CorpseSelectionEpoch(handle);
+            RevokeCorpseSelection(handle);
+            fprintf(file, "%u RETIRED h=%08X epoch=%llu tree=%08X freeObserved=%u\n", poseTick,
+                    handle, (unsigned long long)epoch, tracked.after.tree, unsigned(tracked.treeFreed));
             fflush(file);
-            std::lock_guard lock(phase3aDrawMutex);
-            phase3aDraws.erase(handle);
+            phase3aPending.erase(handle);
+            gameplayDeaths.erase(handle);
+            {
+                std::lock_guard lock(phase3aDrawMutex);
+                phase3aDraws.erase(handle);
+            }
             it = phase3aBound.erase(it);
             continue;
         }
-        ++it;
         const unsigned elapsed = poseTick - tracked.tick;
-        if (tracked.treeFreed || phase3aStopped || !(elapsed <= 4 || elapsed == 12 || elapsed == 120)) continue;
-        const auto now = Phase2FReadCorpse(base, handle);
-        if (!now.pose || !Phase2FSameOwner(tracked.after, now) || now.slots != tracked.after.slots)
+        if (!tracked.treeFreed && !phase3aStopped && (elapsed <= 4 || elapsed == 12 || elapsed == 120))
         {
-            Phase3AStop(file, handle, "retained corpse lost its original ownership, attachment or model state");
-            continue;
+            const auto now = Phase2FReadCorpse(base, handle);
+            if (!now.pose || !Phase2FSameOwner(tracked.after, now) || now.slots != tracked.after.slots)
+            {
+                char context[224];
+                snprintf(context, sizeof(context),
+                         "bound tick=%u entity=%08X pose=%u entityMatch=%u ownerMatch=%u slotsMatch=%u",
+                         tracked.tick, tracked.after.entity, unsigned(now.pose != 0),
+                         unsigned(now.entity == tracked.after.entity),
+                         unsigned(Phase2FSameOwner(tracked.after, now)),
+                         unsigned(now.slots == tracked.after.slots));
+                ReportCorpseFailure(handle, tracked.after.entity, "ownership-mismatch", context);
+                it = phase3aBound.erase(it);
+                continue;
+            }
+            if (now.matrices != tracked.reference)
+            {
+                char context[160];
+                snprintf(context, sizeof(context), "bound tick=%u entity=%08X changedBones=%u",
+                         tracked.tick, tracked.after.entity,
+                         bDiff(tracked.reference, now.matrices));
+                ReportCorpseFailure(handle, tracked.after.entity, "pose-diverged", context);
+                it = phase3aBound.erase(it);
+                continue;
+            }
         }
-        if (now.matrices != tracked.reference)
-            Phase3AStop(file, handle, "evaluated mature-corpse pose changed");
+        ++it;
     }
-    if (!phase3aEnabled || phase3aStopped || !phase3aBound.empty() || poseTick % Phase3APoseInterval) return;
+    DrainCorpseFailureCleanup(file);
+    if (!phase3aEnabled || phase3aStopped || poseTick % Phase3APoseInterval) return;
+    const std::string_view campaign = BrutalAssets::Campaign();
 
     std::vector<uint32_t> visible;
     {
@@ -466,13 +617,21 @@ void Phase3AFrame(PPCContext& context, uint8_t* base)
                 visible.push_back(handle);
     }
     std::erase_if(phase3aPending, [&](const auto& entry) {
-        return !Phase2FDead(base, Phase2FEntity(base, entry.first));
+        const auto entity = Phase2FEntity(base, entry.first);
+        return !Phase2FDead(base, entity) || CorpseHandleBlocked(entry.first, entity);
     });
     // Order independent of render-thread insertion order. Bind at most one per game frame.
     std::sort(visible.begin(), visible.end());
     for (const auto handle : visible)
     {
         const auto entity = Phase2FEntity(base, handle);
+        if (CorpseHandleBlocked(handle, entity))
+        {
+            phase3aPending.erase(handle);
+            std::lock_guard lock(phase3aDrawMutex);
+            phase3aDraws.erase(handle);
+            continue;
+        }
         if (!Phase2FDead(base, entity) || !Phase2FSupported(base, entity)) continue;
         const auto region = GameplayRegion(handle, entity);
         if (region == Region::None || (region == Region::Head && !Phase4HelmetReady(base, entity))) continue;
@@ -492,13 +651,35 @@ void Phase3AFrame(PPCContext& context, uint8_t* base)
         if (pending.stable < Phase3AStableSamples) continue;
 
         const auto age = poseTick - pending.observedAt;
-        phase3aBound.emplace(handle, Phase3ABound{poseTick, before, before.matrices});
+        if (phase3aBound.contains(handle))
+        {
+            phase3aPending.erase(handle);
+            continue;
+        }
+        uint64_t selectionEpoch{};
+        CorpseSelectionTable::BindResult bound{};
         {
             std::lock_guard lock(corpseSelectionMutex);
-            ++corpseSelectionEpoch;
-            corpseRegion = region;
-            renderLocalCorpse.store(handle);
+            bound = corpseSelections.Bind(handle, campaign, region, selectionEpoch, entity);
         }
+        if (bound != CorpseSelectionTable::BindResult::Ok)
+        {
+            if (bound == CorpseSelectionTable::BindResult::Full && !pending.capacityLogged)
+            {
+                pending.capacityLogged = true;
+                fprintf(file, "%u SELECTION-CAPACITY-FULL h=%08X capacity=%zu region=%s\n",
+                        poseTick, handle, CorpseSelectionTable::MaxCorpses, RegionName(region));
+                fflush(file);
+            }
+            if (bound == CorpseSelectionTable::BindResult::Blocked)
+            {
+                phase3aPending.erase(handle);
+                std::lock_guard lock(phase3aDrawMutex);
+                phase3aDraws.erase(handle);
+            }
+            continue;
+        }
+        phase3aBound.emplace(handle, Phase3ABound{poseTick, before, before.matrices});
         phase3aPending.erase(handle);
         {
             std::lock_guard lock(phase3aDrawMutex);
@@ -506,8 +687,9 @@ void Phase3AFrame(PPCContext& context, uint8_t* base)
             draw.bound = true;
             draw.reference = before.matrices;
         }
-        fprintf(file, "%u REPLACED h=%08X corpseObservedTicks=%u coexisting=%zu gear=%08X helmet=%08X\n",
-                poseTick, handle, age, phase3aBound.size(), before.slots[1], before.slots[3]);
+        fprintf(file, "%u REPLACED h=%08X corpseObservedTicks=%u coexisting=%zu gear=%08X helmet=%08X epoch=%llu\n",
+                poseTick, handle, age, phase3aBound.size(), before.slots[1], before.slots[3],
+                (unsigned long long)selectionEpoch);
         fflush(file);
         return;
     }
@@ -591,7 +773,19 @@ void Update(PPCContext& ctx, uint8_t* base)
 void Clear()
 {
     CharacterDecals::ClearSurface();
-    RevokeCorpseSelection();
+    if (FILE* file = Phase3ALog())
+    {
+        size_t draws{};
+        {
+            std::lock_guard lock(phase3aDrawMutex);
+            draws = phase3aDraws.size();
+        }
+        fprintf(file, "%u CLEAR bound=%zu pending=%zu draws=%zu gameplay=%zu\n",
+                poseTick, phase3aBound.size(), phase3aPending.size(), draws, gameplayDeaths.size());
+        fflush(file);
+    }
+    RevokeAllCorpseSelections();
+    ClearCorpseFailures();
     phase3aCollectStock.store(false);
     phase3aEnabled = false;
     gameplayDeaths.clear();
@@ -640,7 +834,6 @@ extern "C" void CorpseTreeFree(uint8_t* base, uint32_t tree, uint32_t)
     EnemyWounds::Phase3ATreeFree(base, tree);
 }
 
-Region corpseRegion{};
 thread_local CapturedActor captureActor;
 
 namespace EnemyWounds
@@ -858,11 +1051,16 @@ extern "C" void FirstCorpseNativeDraw(uint8_t* base, uint32_t command, uint32_t 
     if((dNow.valid || (a.handle==a.owner &&
         CharacterDecals::SurfaceRequested(a.handle,dNow.role,dNow.lod,indices))) && diff==0){
         recorded={a.handle,a.tick,dNow.lod,dNow.role,0,0,indices,mesh,submesh,dNow.alias,slot};
+        recorded.entity=a.entity;
         {
             std::lock_guard lock(corpseSelectionMutex);
-            if (a.handle == renderLocalCorpse.load()) {
-                recorded.selectionEpoch = corpseSelectionEpoch;
-                recorded.region = corpseRegion;
+            uint64_t epoch{};
+            Region region{};
+            if (!corpseSelections.Blocked(a.handle, a.entity) &&
+                corpseSelections.Lookup(a.handle, epoch, region))
+            {
+                recorded.selectionEpoch = epoch;
+                recorded.region = region;
             }
         }
         memcpy(recorded.palette,base+queue,sizeof recorded.palette);
@@ -917,23 +1115,61 @@ extern "C" void CorpseDrawPacket(uint8_t* base, uint32_t device, uint32_t before
     std::lock_guard lock(assetDrawMutex);
     if (nativePackets.size() > 1024) nativePackets.clear();
     auto& d=drawingAsset.choice;
+    const auto& a = drawingAsset.actor;
+    const char* validationFailure = "packet-validation-failed";
     if(d.check){
-        const auto& a = drawingAsset.actor;
-        if (Phase2FEntity(base, a.handle) != a.entity || !Phase2FDead(base, a.entity) ||
-            ReadWord(base, a.entity + 508) != a.model ||
-            ReadWord(base, a.entity + 552) != a.tree || !Pointer(a.tree) ||
-            ReadWord(base, a.tree + 12) != a.handle ||
-            !Phase2FSupported(base, a.entity) ||
-            Coop::ModelSlot(base, a.entity, DrawSlot(d.role)) != drawingAsset.slot)
-            d.check = 0;
+        if (Phase2FEntity(base, a.handle) != a.entity) validationFailure = "handle-entity-mismatch";
+        else if (!Phase2FDead(base, a.entity)) validationFailure = "entity-not-dead";
+        else if (ReadWord(base, a.entity + 508) != a.model) validationFailure = "model-mismatch";
+        else if (ReadWord(base, a.entity + 552) != a.tree || !Pointer(a.tree)) validationFailure = "tree-mismatch";
+        else if (ReadWord(base, a.tree + 12) != a.handle) validationFailure = "tree-owner-mismatch";
+        else if (!Phase2FSupported(base, a.entity)) validationFailure = "unsupported-entity";
+        else if (Coop::ModelSlot(base, a.entity, DrawSlot(d.role)) != drawingAsset.slot)
+            validationFailure = "attachment-slot-mismatch";
+        else validationFailure = nullptr;
+        if (validationFailure) d.check = 0;
     }
     if(d.check){
         auto check=d;
-        d.check=DRegistry(base,check)&&check.registry==d.registry&&check.alias==d.alias&&check.record==d.record&&check.skeleton==d.skeleton&&ReadWord(base,drawingAsset.command+128)==d.mesh?2:0;
+        if (DRegistry(base,check)&&check.registry==d.registry&&check.alias==d.alias&&check.record==d.record&&check.skeleton==d.skeleton&&
+            ReadWord(base,drawingAsset.command+128)==d.mesh)
+            d.check=2;
+        else
+        {
+            d.check=0;
+            validationFailure="registry-or-mesh-mismatch";
+        }
     }
     const auto address = Guest::GpuOffset(after);
     depthPackets.erase(address);
     {
+        bool selected = false;
+        bool blocked = false;
+        {
+            std::lock_guard selectionLock(corpseSelectionMutex);
+            selected = corpseSelections.IsSelected(a.handle);
+            blocked = corpseSelections.Blocked(a.handle, a.entity);
+        }
+        if (selected && !blocked && (address < 12 || (d.role && (d.check != 2 || !drawingAsset.capture.handle))))
+        {
+            const char* reason = validationFailure ? validationFailure : "packet-validation-failed";
+            if (address < 12) reason = "invalid-packet-address";
+            else if (!drawingAsset.capture.handle && !validationFailure)
+                reason = (drawingAsset.diff > 0 && drawingAsset.diff < 999) ? "pose-diverged"
+                                                                            : "missing-capture";
+            char context[256];
+            snprintf(context, sizeof(context),
+                     "packet=%08X tick=%u lod=%u part=%u stock=%u role=%u check=%u diff=%u capture=%08X",
+                     address, a.tick, d.lod, d.part, drawingAsset.indices, d.role, d.check,
+                     drawingAsset.diff, drawingAsset.capture.handle);
+            if (nativePackets.erase(address))
+            {
+                static unsigned overwrites=0;
+                if(overwrites++<12) fprintf(PoseLog(),"I1-OVERWRITE addr=%08X\n",address);
+            }
+            ReportCorpseFailure(a.handle, a.entity, reason, context);
+            return;
+        }
         if(nativePackets.erase(address)){
             static unsigned overwrites=0;
             if(overwrites++<12) fprintf(PoseLog(),"I1-OVERWRITE addr=%08X\n",address);
@@ -955,7 +1191,6 @@ extern "C" void CorpseDecodedPacket(uint32_t last, uint32_t mode, uint32_t opcod
     std::lock_guard lock(assetDrawMutex);
     const auto address = Guest::GpuOffset(last);
     const auto pass = mode & 7;
-    const auto selected = renderLocalCorpse.load();
     const auto tail = [&] {
         std::array<uint32_t, 4> words{};
         for (unsigned i = 0; i < words.size(); ++i)
@@ -972,16 +1207,41 @@ extern "C" void CorpseDecodedPacket(uint32_t last, uint32_t mode, uint32_t opcod
         if(address<12 || event.sent!=tail()){
             static unsigned misses=0;
             if(misses++<20) fprintf(PoseLog(),"I1-REJECT packet=%08X\n",address);
+            if (CorpseSelected(event.actor.handle))
+            {
+                char context[224];
+                snprintf(context, sizeof(context),
+                         "packet=%08X addressValid=%u sentMatch=%u tick=%u lod=%u part=%u stock=%u role=%u check=%u",
+                         address, unsigned(address >= 12), unsigned(event.sent == tail()),
+                         event.actor.tick, event.choice.lod, event.choice.part, event.indices,
+                         event.choice.role, event.choice.check);
+                ReportCorpseFailure(event.actor.handle, event.actor.entity,
+                                    address < 12 ? "stale-capture-address" : "stale-capture-tail",
+                                    context);
+            }
             return;
         }
-        if ((event.choice.check==2 || CharacterDecals::SurfaceRequested(event.actor.handle,event.choice.role,event.choice.lod,event.indices) || (selected && event.actor.handle == selected)) && pass == 5 && mask && event.capture.handle)
+        if ((event.choice.check==2 || CharacterDecals::SurfaceRequested(event.actor.handle,event.choice.role,event.choice.lod,event.indices) || CorpseSelected(event.actor.handle)) && pass == 5 && mask && event.capture.handle)
             depthPackets.insert_or_assign(address, DepthPacket{event, tail()});
     }
     else if (pass == 4)
     {
         const auto item = depthPackets.find(address);
         if (item == depthPackets.end()) return;
-        const bool same = (item->second.draw.choice.check==2 || CharacterDecals::SurfaceRequested(item->second.draw.actor.handle,item->second.draw.choice.role,item->second.draw.choice.lod,item->second.draw.indices) || (selected && item->second.draw.actor.handle == selected)) && item->second.tail == tail();
+        const bool eligible = item->second.draw.choice.check==2 || CharacterDecals::SurfaceRequested(item->second.draw.actor.handle,item->second.draw.choice.role,item->second.draw.choice.lod,item->second.draw.indices) || CorpseSelected(item->second.draw.actor.handle);
+        const bool tailMatches = item->second.tail == tail();
+        const bool same = eligible && tailMatches;
+        if (!same && !tailMatches && CorpseSelected(item->second.draw.actor.handle))
+        {
+            char context[224];
+            snprintf(context, sizeof(context),
+                     "packet=%08X depth=1 tick=%u lod=%u part=%u stock=%u role=%u check=%u",
+                     address, item->second.draw.actor.tick, item->second.draw.choice.lod,
+                     item->second.draw.choice.part, item->second.draw.indices,
+                     item->second.draw.choice.role, item->second.draw.choice.check);
+            ReportCorpseFailure(item->second.draw.actor.handle, item->second.draw.actor.entity,
+                                "stale-depth-capture", context);
+        }
         if (same) event = std::move(item->second.draw);
         depthPackets.erase(item);
         if (!same) return;
@@ -992,17 +1252,36 @@ extern "C" void CorpseDecodedPacket(uint32_t last, uint32_t mode, uint32_t opcod
     if (pass==4 && a.owner==a.handle && event.diff==0 && event.capture.handle &&
         CharacterDecals::SurfaceRequested(a.handle,d.role,d.lod,event.indices))
         CharacterDecals::ReportSurfaceDraw(a.handle,a.tick,d.lod);
-    if (a.handle == renderLocalCorpse.load() && d.role && (d.check != 2 || !event.capture.handle))
-        renderLocalFailed.store(true);
+    bool selected = false;
+    bool blocked = false;
+    {
+        std::lock_guard selectionLock(corpseSelectionMutex);
+        selected = corpseSelections.IsSelected(a.handle);
+        blocked = corpseSelections.Blocked(a.handle, a.entity);
+    }
+    if (selected && d.role && (d.check != 2 || !event.capture.handle))
+    {
+        const char* reason = !event.capture.handle ? "missing-capture" : "packet-validation-failed";
+        char context[256];
+        snprintf(context, sizeof(context),
+                 "packet=%08X tick=%u lod=%u part=%u stock=%u role=%u check=%u mode=%u mask=%u capture=%08X",
+                 address, a.tick, d.lod, d.part, event.indices, d.role, d.check, mode & 7, mask,
+                 event.capture.handle);
+        ReportCorpseFailure(a.handle, a.entity, reason, context);
+        selected = false;
+        blocked = true;
+    }
     if(d.check==2 && event.capture.handle){
-        if ((mode & 7) == 4 && event.choice.role == 1 && a.type == 13 && phase3aCollectStock.load())
+        if (!blocked && (mode & 7) == 4 && event.choice.role == 1 && a.type == 13 && phase3aCollectStock.load())
         {
             std::lock_guard drawLock(phase3aDrawMutex);
             phase3aDraws[a.handle].lastStock = a.tick;
         }
-        if (a.handle == renderLocalCorpse.load() && !renderLocalFailed.load()) captureActor=event.capture;
-        captureActor.mode=mode&7;
-        captureActor.mask=mask;
+        if (selected && !blocked) captureActor=event.capture;
+        if (captureActor.handle) {
+            captureActor.mode=mode&7;
+            captureActor.mask=mask;
+        }
     }
 }
 

@@ -1,8 +1,8 @@
 # <img src="cod3recomplogo3.png" alt="COD3RECOMP-ENHANCED logo" width="600">
 
-## LATEST UPDATE: DISMEMBERMENT ADDED!
+## LATEST UPDATE: MULTIPLE SIMULTANEOUS DISMEMBERED CORPSES!
 
-**BRUTAL COD3 V0.1.1 is here. Dismemberment and character blood decals now support thirteen campaign maps in the standard build.**
+**BRUTAL COD3 V0.1.2 is here. Dismemberment and character blood decals now support twelve campaign maps in the standard build, with up to eight simultaneously dismembered corpses. Mayenne Bridge is not yet supported. See [docs/RELEASE-BRUTAL-0.1.2-NOTES.md](docs/RELEASE-BRUTAL-0.1.2-NOTES.md) for the full release notes and known verification limits.**
 
 **Call of Duty 3 (Xbox 360) on PC, with the fixes and improvements I want.**
 
@@ -94,9 +94,9 @@ Torso bullet hits on the supported Panzergrenadier jacket leave surface-conformi
 
 These settings are independent of world blood decals and dismemberment.
 
-## BRUTAL COD3 V0.1.1
+## BRUTAL COD3 V0.1.2
 
-**BRUTAL COD3 brings enemy dismemberment and character blood decals to thirteen of the fourteen campaign missions.**
+**BRUTAL COD3 brings enemy dismemberment and character blood decals to twelve of the fourteen campaign missions, with up to eight simultaneously dismembered corpses.**
 
 - Dismemberment can remove enemy heads, arms, and legs. 
 - Character Blood Decals add visible bullet wounds to supported enemies. 
@@ -111,7 +111,7 @@ The table covers **all 14 campaign missions**. Missions marked **Not yet** are n
 | Saint-Lô | Not yet |
 | The Island | Yes |
 | Night Drop | Yes |
-| Mayenne Bridge | Yes |
+| Mayenne Bridge | Not yet |
 | Falaise Road (The Falaise Road) | Yes |
 | Fuel Plant | Yes |
 | The Black Baron (Black Bess) | Yes |
@@ -128,11 +128,12 @@ The table covers **all 14 campaign missions**. Missions marked **Not yet** are n
 - On The Island, the Fallschirmjager smock connects both legs below the removal plane, so leg regions keep the stock model; head and arm dismemberment work normally.
 - In Hostage!, only the regular Wehrmacht soldier is supported; the officer variant is not.
 - Saint-Lô is not supported yet.
-- Only **ONE** dismembered corpse can appear at a time.
+- Up to **EIGHT** simultaneously dismembered corpses can appear at a time. Corpses beyond that limit render with the stock model.
 
 ### What's planned
 
-- **V0.1.2** will investigate Saint-Lô support, the Hostage! officer variant, and multiple simultaneous dismembered corpses.
+- **V0.1.2 (this release)** added multiple simultaneous dismembered corpses (up to eight), with per-corpse failure isolation.
+- Saint-Lô support, the Hostage! officer variant, and Mayenne Bridge support are not included yet.
 - Detached-limb physics, bloody stumps, and blood trails are not included yet.
 
 ## Campaign movement and controls

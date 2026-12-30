@@ -19,7 +19,17 @@ SCAN = {"console": 0x29, "enter": 0x1C, "escape": 0x01, "space": 0x39, "f11": 0x
 
 
 def find_window():
-    return user32.FindWindowW(None, "Call of Duty 3 - recompiled")
+    found = []
+
+    def callback(hwnd, _):
+        title = ctypes.create_unicode_buffer(256)
+        user32.GetWindowTextW(hwnd, title, 256)
+        if title.value.startswith("Call of Duty 3 - recompiled"):
+            found.append(hwnd)
+        return True
+
+    user32.EnumWindows(ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)(callback), 0)
+    return found[0] if found else 0
 
 
 def press(hwnd, name):

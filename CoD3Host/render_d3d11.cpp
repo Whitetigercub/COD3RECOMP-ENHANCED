@@ -425,6 +425,9 @@ namespace
         {
             printf("render: d3dcompiler_47.dll is not available; nothing can be drawn\n");
             g_failed = true;
+#ifndef COD3_MP
+            ReportCorpseGlobalFailure("renderer-unavailable", 0, "start-compiler");
+#endif
             return false;
         }
 
@@ -438,6 +441,9 @@ namespace
         {
             printf("render: no Direct3D 11 device (0x%08lX); nothing can be drawn\n", hr);
             g_failed = true;
+#ifndef COD3_MP
+            ReportCorpseGlobalFailure("renderer-unavailable", 0, "start-device");
+#endif
             return false;
         }
         g_context.As(&g_context1);
@@ -2476,6 +2482,9 @@ namespace
             static bool announced = false;
             if (!announced) { announced = true; printf("render: the device was lost (0x%08lX); nothing more can be drawn\n", hr); }
             g_failed = true;
+#ifndef COD3_MP
+            ReportCorpseGlobalFailure("device-removed", 0, "present");
+#endif
         }
         g_lastPresent.store(uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count()));
         if (getenv("COD3_D3DDEBUG") != nullptr) DrainDebugMessages();
@@ -3156,10 +3165,10 @@ struct OwnedSurface
     std::vector<uint8_t> declaration, vertices, indices;
     unsigned mode{};
 };
-std::vector<OwnedSurface> ReplayGeometry(Region region)
+std::vector<OwnedSurface> ReplayGeometry(std::string_view campaign, Region region)
 {
     std::vector<OwnedSurface> result;
-    const auto path = BrutalAssets::PayloadFor(BrutalAssets::Campaign(), RegionName(region));
+    const auto path = BrutalAssets::PayloadFor(campaign, RegionName(region));
     if (path.empty()) return {};
     std::unique_ptr<FILE,decltype(&fclose)> file(_wfopen(path.c_str(), L"rb"),fclose);
     if(!file) return {};
@@ -3198,19 +3207,21 @@ void DrainCorpseGeometryForExit()
 {
     corpseGeometryClosing.store(true);
     // Keep window shutdown responsive if the renderer is already stalled.
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
-    do
-    {
-        std::unique_lock lock(g_mutex, std::try_to_lock);
-        if (lock.owns_lock())
-        {
+    const bool drained = DrainCorpseCachesUntilEmpty(
+        500,
+        [&] {
+            std::unique_lock lock(g_mutex, std::try_to_lock);
+            if (!lock.owns_lock()) return false;
             RetireCorpseGeometry();
-            if (!corpseGeometry.owner && retiredCorpseGeometry.empty()) return;
-        }
-        Sleep(5);
-    }
-    while (std::chrono::steady_clock::now() < deadline);
-    CorpseDrawLog("gpu-drain-timeout", 0);
+            return !corpseGeometryCaches.ActiveCount() && !corpseGeometryCaches.RetiredCount();
+        },
+        [] {
+            return std::chrono::duration_cast<std::chrono::milliseconds>(
+                       std::chrono::steady_clock::now().time_since_epoch())
+                .count();
+        },
+        [](long long ms) { Sleep(DWORD(ms)); });
+    if (!drained) CorpseDrawLog("gpu-drain-timeout", 0);
 }
 
 #endif

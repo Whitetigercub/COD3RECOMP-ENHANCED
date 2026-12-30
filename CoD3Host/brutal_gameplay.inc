@@ -37,7 +37,7 @@ bool GameplayShotgun(const uint8_t* base, uint32_t weapon)
 
 void ObserveGameplayDeath(const PPCContext& ctx, const uint8_t* base)
 {
-    if (!phase3aEnabled || phase3aStopped || renderLocalFailed.load() ||
+    if (!phase3aEnabled || phase3aStopped ||
         !inSupportedMap || Coop::GetMode() != Coop::Mode::Off || ctx.lr != 0x82562F98)
         return;
 
@@ -47,7 +47,8 @@ void ObserveGameplayDeath(const PPCContext& ctx, const uint8_t* base)
         return;
 
     const auto handle = ReadWord(base, entity + 500);
-    if (Phase2FEntity(base, handle) != entity || gameplayDeaths.contains(handle)) return;
+    if (Phase2FEntity(base, handle) != entity || gameplayDeaths.contains(handle) ||
+        CorpseHandleBlocked(handle, entity)) return;
 
     const auto means = ctx.r7.u32;
     const auto weapon = ctx.r8.u32;
